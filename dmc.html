@@ -1,0 +1,2284 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Студия Алмазной Мозаики — Конструктор Схем DMC</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      user-select: none;
+      overflow: hidden;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom thin scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .canvas-bg-pattern {
+      background-color: #e2e8f0;
+      background-image: 
+        linear-gradient(45deg, #cbd5e1 25%, transparent 25%), 
+        linear-gradient(-45deg, #cbd5e1 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #cbd5e1 75%), 
+        linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    /* Print Styling for Instruction & A4 Tiled Pattern */
+    @media print {
+      body {
+        overflow: visible !important;
+        background: white !important;
+        color: black !important;
+      }
+      #app-shell {
+        display: none !important;
+      }
+      #print-container {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        background: white !important;
+      }
+      .print-page-break {
+        page-break-after: always;
+        break-after: page;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen flex flex-col">
+
+  <!-- Toast Notification Box (Replaces alert()) -->
+  <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Studio App Shell -->
+  <div id="app-shell" class="flex flex-col h-screen w-full overflow-hidden">
+    
+    <!-- Top Header Bar -->
+    <header class="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between shrink-0 shadow-xs z-20">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="gem" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-slate-900 leading-tight tracking-tight">Алмазная Мозаика <span class="text-indigo-600">Studio</span></h1>
+          <p class="text-[11px] text-slate-500 leading-none">Генератор схем в палитре DMC • Форматы A5–A0</p>
+        </div>
+      </div>
+
+      <!-- Center View Mode Switcher -->
+      <div class="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+        <button id="view-drills" onclick="setViewMode('drills')" class="view-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all bg-white text-indigo-700 shadow-xs">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Вид страз</span>
+        </button>
+        <button id="view-symbols" onclick="setViewMode('symbols')" class="view-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-600 hover:text-slate-900">
+          <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+          <span>Схема с символами</span>
+        </button>
+        <button id="view-original" onclick="setViewMode('original')" class="view-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-600 hover:text-slate-900">
+          <i data-lucide="image" class="w-3.5 h-3.5"></i>
+          <span>Оригинал</span>
+        </button>
+      </div>
+
+      <!-- Right Action Buttons -->
+      <div class="flex items-center gap-2">
+        <button onclick="openInstructionModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer">
+          <i data-lucide="book-open-check" class="w-4 h-4"></i>
+          <span>Инструкция и Печать</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mobile View Switcher Bar -->
+    <div class="flex md:hidden bg-white border-b border-slate-200 p-1.5 justify-around shrink-0">
+      <button onclick="setMobileTab('settings')" id="mob-tab-settings" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700">Параметры</button>
+      <button onclick="setMobileTab('canvas')" id="mob-tab-canvas" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600">Холст</button>
+      <button onclick="setMobileTab('palette')" id="mob-tab-palette" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600">Палитра DMC</button>
+    </div>
+
+    <!-- Main 3-Column Workspace -->
+    <div class="flex-1 flex overflow-hidden relative">
+      
+      <!-- LEFT SIDEBAR: Image Upload, Format (A5-A0), Detail & Color Settings -->
+      <aside id="left-sidebar" class="w-full lg:w-80 bg-white border-r border-slate-200 flex flex-col h-full overflow-y-auto shrink-0 z-10">
+        <div class="p-4 space-y-5">
+          
+          <!-- 1. Image Upload Section -->
+          <section>
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <i data-lucide="upload-cloud" class="w-3.5 h-3.5 text-indigo-500"></i>
+                1. Изображение
+              </h2>
+              <button onclick="loadSampleArtwork()" class="text-[11px] font-medium text-indigo-600 hover:text-indigo-800 underline cursor-pointer">
+                Пример фото
+              </button>
+            </div>
+
+            <div id="drop-zone" class="border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/30 rounded-xl p-3.5 text-center transition-all cursor-pointer relative group">
+              <input type="file" id="file-input" accept="image/png, image/jpeg, image/webp" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+              <div class="flex items-center gap-3 text-left">
+                <div class="w-12 h-12 rounded-lg bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center shadow-2xs">
+                  <img id="thumb-preview" alt="Превью" class="w-full h-full object-cover" />
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-semibold text-slate-700 group-hover:text-indigo-700 truncate" id="file-name-label">Загрузить фото (JPG, PNG)</p>
+                  <p class="text-[11px] text-slate-400 mt-0.5">Перетащите файл или нажмите</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Fit mode toggle -->
+            <div class="mt-2.5 grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+              <button id="fit-cover" onclick="setFitMode('cover')" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer">
+                Заполнить (Обрезка)
+              </button>
+              <button id="fit-contain" onclick="setFitMode('contain')" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer">
+                Вписать целиком
+              </button>
+            </div>
+          </section>
+
+          <hr class="border-slate-100" />
+
+          <!-- 2. Paper Format & Drill Type -->
+          <section>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 mb-2.5">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-indigo-500"></i>
+              2. Формат и размер страз
+            </h2>
+
+            <!-- Paper Format Buttons A5 - A0 -->
+            <div class="grid grid-cols-3 gap-1.5 mb-2.5">
+              <button onclick="setPaperFormat('A5')" data-format="A5" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+                <div class="text-xs font-bold text-slate-800">A5</div>
+                <div class="text-[10px] text-slate-400">148×210 мм</div>
+              </button>
+              <button onclick="setPaperFormat('A4')" data-format="A4" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600">
+                <div class="text-xs font-bold text-indigo-700">A4</div>
+                <div class="text-[10px] text-indigo-500">210×297 мм</div>
+              </button>
+              <button onclick="setPaperFormat('A3')" data-format="A3" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+                <div class="text-xs font-bold text-slate-800">A3</div>
+                <div class="text-[10px] text-slate-400">297×420 мм</div>
+              </button>
+              <button onclick="setPaperFormat('A2')" data-format="A2" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+                <div class="text-xs font-bold text-slate-800">A2</div>
+                <div class="text-[10px] text-slate-400">420×594 мм</div>
+              </button>
+              <button onclick="setPaperFormat('A1')" data-format="A1" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+                <div class="text-xs font-bold text-slate-800">A1</div>
+                <div class="text-[10px] text-slate-400">594×841 мм</div>
+              </button>
+              <button onclick="setPaperFormat('A0')" data-format="A0" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+                <div class="text-xs font-bold text-slate-800">A0</div>
+                <div class="text-[10px] text-slate-400">841×1189 мм</div>
+              </button>
+            </div>
+
+            <!-- Orientation -->
+            <div class="grid grid-cols-2 gap-1.5 mb-2.5">
+              <button id="orient-portrait" onclick="setOrientation('portrait')" class="py-1.5 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                <i data-lucide="rectangle-vertical" class="w-3.5 h-3.5"></i>
+                <span>Книжная</span>
+              </button>
+              <button id="orient-landscape" onclick="setOrientation('landscape')" class="py-1.5 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                <i data-lucide="rectangle-horizontal" class="w-3.5 h-3.5"></i>
+                <span>Альбомная</span>
+              </button>
+            </div>
+
+            <!-- Drill Shape & Pitch -->
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="drill-square" onclick="setDrillShape('square')" class="py-2 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-left cursor-pointer">
+                <div class="text-xs font-bold flex items-center gap-1">
+                  <span class="inline-block w-2.5 h-2.5 bg-indigo-600 rounded-[2px]"></span> Квадратные
+                </div>
+                <div class="text-[10px] opacity-80 mt-0.5">2.5 × 2.5 мм</div>
+              </button>
+              <button id="drill-round" onclick="setDrillShape('round')" class="py-2 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-left cursor-pointer">
+                <div class="text-xs font-bold flex items-center gap-1">
+                  <span class="inline-block w-2.5 h-2.5 bg-slate-500 rounded-full"></span> Круглые
+                </div>
+                <div class="text-[10px] opacity-80 mt-0.5">2.8 × 2.8 мм</div>
+              </button>
+            </div>
+
+            <!-- Computed Grid Dimensions Pill -->
+            <div class="mt-2.5 bg-slate-900 text-white rounded-xl p-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-[10px] text-slate-400 uppercase font-semibold">Размер сетки</div>
+                <div id="grid-size-badge" class="text-sm font-bold font-mono-code text-indigo-300">84 × 118 страз</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[10px] text-slate-400 uppercase font-semibold">Всего страз</div>
+                <div id="total-drills-badge" class="text-sm font-bold font-mono-code text-emerald-400">9 912 шт.</div>
+              </div>
+            </div>
+          </section>
+
+          <hr class="border-slate-100" />
+
+          <!-- 3. Detalization & Palette Controls -->
+          <section class="space-y-3.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <i data-lucide="sliders" class="w-3.5 h-3.5 text-indigo-500"></i>
+              3. Детализация и цвета
+            </h2>
+
+            <!-- Detail Scale Slider -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-medium text-slate-700">Детализация (масштаб сетки)</span>
+                <span id="detail-val-label" class="font-bold text-indigo-600 font-mono-code">100%</span>
+              </div>
+              <input id="detail-slider" type="range" min="35" max="125" step="5" value="100" class="w-full accent-indigo-600 cursor-pointer" />
+              <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                <span>Крупнее (35%)</span>
+                <span>1:1 Формат (100%)</span>
+                <span>Макс (125%)</span>
+              </div>
+            </div>
+
+            <!-- Max Colors Slider -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-medium text-slate-700">Максимум цветов DMC</span>
+                <span id="colors-val-label" class="font-bold text-indigo-600 font-mono-code">28 цветов</span>
+              </div>
+              <input id="colors-slider" type="range" min="5" max="60" step="1" value="28" class="w-full accent-indigo-600 cursor-pointer" />
+              <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                <span>5 (Постер)</span>
+                <span>30 (Оптимально)</span>
+                <span>60 (Фотореализм)</span>
+              </div>
+            </div>
+
+            <!-- Brightness & Contrast -->
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span class="text-slate-600">Яркость</span>
+                  <span id="brightness-label" class="font-mono-code font-semibold text-slate-700">0</span>
+                </div>
+                <input id="brightness-slider" type="range" min="-40" max="40" step="5" value="0" class="w-full accent-indigo-600 cursor-pointer" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span class="text-slate-600">Контраст</span>
+                  <span id="contrast-label" class="font-mono-code font-semibold text-slate-700">10</span>
+                </div>
+                <input id="contrast-slider" type="range" min="-40" max="50" step="5" value="10" class="w-full accent-indigo-600 cursor-pointer" />
+              </div>
+            </div>
+
+            <!-- Dithering Toggle -->
+            <div class="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+              <div>
+                <div class="text-xs font-semibold text-slate-700">Плавные переходы (Дизеринг)</div>
+                <div class="text-[10px] text-slate-400">Сглаживает градиенты кожи и неба</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="dither-toggle" checked class="sr-only peer" />
+                <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+              </label>
+            </div>
+
+            <button onclick="regeneratePattern(true)" class="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Пересчитать схему заново</span>
+            </button>
+          </section>
+        </div>
+      </aside>
+
+      <!-- CENTER: Interactive Canvas & Manual Editing Toolbar -->
+      <main id="center-workspace" class="flex-1 flex flex-col h-full overflow-hidden relative canvas-bg-pattern">
+        
+        <!-- Floating Top Editing Toolbar -->
+        <div class="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 bg-white/95 backdrop-blur-md px-2.5 py-1.5 rounded-2xl shadow-md border border-slate-200/90 max-w-[95vw] overflow-x-auto">
+          
+          <!-- Active Color Indicator -->
+          <div class="flex items-center gap-2 pr-2 border-r border-slate-200 shrink-0" title="Активный цвет для рисования">
+            <div id="active-color-swatch" class="w-7 h-7 rounded-lg border border-slate-300 shadow-inner flex items-center justify-center text-xs font-bold font-mono-code">A</div>
+            <div class="hidden sm:block leading-tight">
+              <div id="active-color-code" class="text-[11px] font-bold text-slate-800">DMC 310</div>
+              <div id="active-color-name" class="text-[10px] text-slate-500 max-w-[85px] truncate">Чёрный</div>
+            </div>
+          </div>
+
+          <!-- Tools -->
+          <button onclick="setTool('brush')" id="tool-brush" class="tool-btn p-2 rounded-xl bg-indigo-600 text-white transition-all cursor-pointer" title="Кисть (рисовать стразами)">
+            <i data-lucide="paintbrush" class="w-4 h-4"></i>
+          </button>
+          <button onclick="setTool('fill')" id="tool-fill" class="tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all cursor-pointer" title="Заливка области">
+            <i data-lucide="paint-bucket" class="w-4 h-4"></i>
+          </button>
+          <button onclick="setTool('replace')" id="tool-replace" class="tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all cursor-pointer" title="Заменить этот цвет во всей схеме на активный">
+            <i data-lucide="replace-all" class="w-4 h-4"></i>
+          </button>
+          <button onclick="setTool('picker')" id="tool-picker" class="tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all cursor-pointer" title="Пипетка (выбрать цвет с холста)">
+            <i data-lucide="pipette" class="w-4 h-4"></i>
+          </button>
+          <button onclick="setTool('pan')" id="tool-pan" class="tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all cursor-pointer" title="Перемещение холста (или зажмите Пробел)">
+            <i data-lucide="hand" class="w-4 h-4"></i>
+          </button>
+
+          <div class="h-5 w-px bg-slate-200 mx-0.5 shrink-0"></div>
+
+          <!-- Brush Size -->
+          <div class="flex items-center gap-1 px-1 shrink-0" title="Размер кисти">
+            <button onclick="setBrushSize(1)" id="bsize-1" class="bsize-btn w-6 h-6 rounded-lg text-[11px] font-bold bg-slate-800 text-white cursor-pointer">1</button>
+            <button onclick="setBrushSize(2)" id="bsize-2" class="bsize-btn w-6 h-6 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">2</button>
+            <button onclick="setBrushSize(3)" id="bsize-3" class="bsize-btn w-6 h-6 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">3</button>
+          </div>
+
+          <div class="h-5 w-px bg-slate-200 mx-0.5 shrink-0"></div>
+
+          <!-- Undo / Redo -->
+          <button onclick="undo()" id="btn-undo" disabled class="p-2 rounded-xl text-slate-400 disabled:opacity-40 hover:bg-slate-100 hover:text-slate-800 transition-all cursor-pointer" title="Отменить (Ctrl+Z)">
+            <i data-lucide="undo-2" class="w-4 h-4"></i>
+          </button>
+          <button onclick="redo()" id="btn-redo" disabled class="p-2 rounded-xl text-slate-400 disabled:opacity-40 hover:bg-slate-100 hover:text-slate-800 transition-all cursor-pointer" title="Повторить (Ctrl+Y)">
+            <i data-lucide="redo-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Interactive Canvas Container -->
+        <div id="canvas-wrapper" class="flex-1 w-full h-full relative overflow-hidden touch-none cursor-crosshair">
+          <canvas id="mosaic-canvas" class="block w-full h-full"></canvas>
+        </div>
+
+        <!-- Bottom Status & Zoom Controls -->
+        <div class="h-9 bg-white/95 backdrop-blur-xs border-t border-slate-200 px-3 flex items-center justify-between text-[11px] text-slate-600 shrink-0 z-10">
+          <div class="flex items-center gap-3 truncate">
+            <span id="hover-coords" class="font-mono-code text-slate-500">X: —, Y: —</span>
+            <span id="hover-dmc-info" class="font-medium text-slate-800 truncate">Наведите на стразу для просмотра кода DMC</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="zoomCanvas(0.8)" class="p-1 rounded hover:bg-slate-200 text-slate-700 cursor-pointer" title="Уменьшить">
+              <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+            </button>
+            <span id="zoom-level-label" class="font-mono-code font-semibold w-11 text-center">100%</span>
+            <button onclick="zoomCanvas(1.25)" class="p-1 rounded hover:bg-slate-200 text-slate-700 cursor-pointer" title="Увеличить">
+              <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+            </button>
+            <button onclick="fitCanvasToScreen()" class="ml-1 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer" title="По размеру экрана">
+              Вписать
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- RIGHT SIDEBAR: DMC Color Legend, Shopping List & Add/Swap Color -->
+      <aside id="right-sidebar" class="hidden lg:flex w-80 xl:w-96 bg-white border-l border-slate-200 flex-col h-full shrink-0 z-10">
+        
+        <!-- Header & Summary Stats -->
+        <div class="p-3.5 border-b border-slate-200 bg-slate-50/60">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <i data-lucide="list-checks" class="w-4 h-4 text-indigo-600"></i>
+              Палитра DMC и Расход
+            </h2>
+            <span id="used-colors-count" class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-bold">28 цветов</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center bg-white p-2 rounded-xl border border-slate-200/80 shadow-2xs">
+            <div>
+              <div class="text-[10px] text-slate-400">Страз всего</div>
+              <div id="stat-total-drills" class="text-xs font-bold font-mono-code text-slate-800">0</div>
+            </div>
+            <div class="border-x border-slate-100">
+              <div class="text-[10px] text-slate-400">Пакетов (+15%)</div>
+              <div id="stat-total-bags" class="text-xs font-bold font-mono-code text-indigo-600">0</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400">Вес страз</div>
+              <div id="stat-total-weight" class="text-xs font-bold font-mono-code text-slate-800">0 г</div>
+            </div>
+          </div>
+
+          <!-- Palette Quick Actions -->
+          <div class="mt-2.5 flex gap-1.5">
+            <button onclick="openAddDmcModal()" class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer">
+              <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+              <span>Добавить DMC</span>
+            </button>
+            <button onclick="copyDmcListToClipboard()" class="py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer" title="Скопировать список для заказа">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Список</span>
+            </button>
+            <button onclick="downloadDmcCsv()" class="py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer" title="Скачать таблицу CSV">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Column Headers -->
+        <div class="grid grid-cols-12 px-3 py-1.5 bg-slate-100/80 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
+          <div class="col-span-2">Симв.</div>
+          <div class="col-span-5">Код и цвет DMC</div>
+          <div class="col-span-3 text-right">Шт. / Пак.</div>
+          <div class="col-span-2 text-right">Замена</div>
+        </div>
+
+        <!-- Scrollable DMC List -->
+        <div id="dmc-legend-list" class="flex-1 overflow-y-auto divide-y divide-slate-100">
+          <!-- Populated dynamically -->
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- MODAL: Add or Swap DMC Color from Full Catalog -->
+  <div id="dmc-picker-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 id="dmc-modal-title" class="text-sm font-bold text-slate-900">Выбор оттенка из каталога DMC</h3>
+          <p id="dmc-modal-subtitle" class="text-xs text-slate-500">Выберите цвет для добавления в палитру схемы</p>
+        </div>
+        <button onclick="closeDmcModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-3 border-b border-slate-100 bg-slate-50">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input type="text" id="dmc-search-input" placeholder="Поиск по номеру (напр. 310, 666) или названию..." class="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500" />
+        </div>
+      </div>
+
+      <div id="dmc-catalog-grid" class="flex-1 overflow-y-auto p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Instruction & Printable A4 Tiled Pattern Preview -->
+  <div id="instruction-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-2 sm:p-5">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl h-[92vh] flex flex-col overflow-hidden">
+      
+      <!-- Modal Header -->
+      <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Инструкция по сборке и печать схемы</h3>
+            <p class="text-xs text-slate-500">Готовый комплект: пошаговое руководство, ключ DMC и разбивка на листы A4</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="downloadHighResSchemePng()" class="px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="image-down" class="w-4 h-4 text-indigo-600"></i>
+            <span>Скачать схему PNG</span>
+          </button>
+          <button onclick="printInstructionSheet()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>Печать / Сохранить PDF</span>
+          </button>
+          <button onclick="closeInstructionModal()" class="p-2 rounded-xl text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Scrollable Preview Content -->
+      <div id="instruction-preview-body" class="flex-1 overflow-y-auto p-6 bg-slate-200/70 space-y-6">
+        <!-- Dynamically generated instruction & A4 tiled sheets -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Print Container used specifically during window.print() -->
+  <div id="print-container" class="hidden"></div>
+
+  <script>
+    // =========================================================================
+    // 1. AUTHENTIC DMC COLOR DATABASE (140+ well-distributed colors with CIELAB)
+    // =========================================================================
+    const DMC_RAW = [
+      ["BLANC", "Белоснежный", "#FFFFFF"], ["B5200", "Снежно-белый", "#FBFDFD"], ["3865", "Зимний белый", "#F9F7F1"],
+      ["ECRU", "Экрю (неотбеленный)", "#F0EADA"], ["712", "Кремовый", "#FFFBEF"], ["746", "Слоновая кость", "#FCF3D9"],
+      ["3823", "Бледно-жёлтый", "#FFFDE3"], ["3078", "Очень светлый лимонный", "#FDF9CD"], ["445", "Светло-лимонный", "#FFFB8B"],
+      ["307", "Лимонный", "#FDED54"], ["444", "Тёмно-лимонный", "#FFD600"], ["973", "Ярко-канареечный", "#FFE300"],
+      ["727", "Светлый топаз", "#FFF1AF"], ["726", "Средний топаз", "#FDD755"], ["725", "Топаз", "#FFC840"],
+      ["744", "Бледный бархатцы", "#FFE793"], ["743", "Жёлтый бархатцы", "#FED376"], ["742", "Светло-мандариновый", "#FFBF57"],
+      ["741", "Средний мандариновый", "#FFA32B"], ["740", "Мандариновый", "#FF8B00"], ["970", "Ярко-тыквенный", "#F78B13"],
+      ["947", "Жжёный оранжевый", "#FF7B4D"], ["900", "Тёмно-жжёный оранжевый", "#D15807"], ["608", "Ярко-оранжево-красный", "#FD5D35"],
+      ["606", "Огненно-красный", "#FA3203"], ["353", "Персиковый", "#FED7CC"], ["352", "Светло-коралловый", "#FD9C97"],
+      ["351", "Коралловый", "#E96A67"], ["350", "Средний коралловый", "#E04848"], ["349", "Тёмно-коралловый", "#D21035"],
+      ["817", "Очень тёмно-коралловый", "#BB051F"], ["666", "Ярко-красный", "#E31D42"], ["321", "Классический красный", "#C72B3B"],
+      ["304", "Средний красный", "#B71F33"], ["498", "Тёмно-красный", "#A7132B"], ["816", "Гранатовый", "#970B23"],
+      ["815", "Средний гранатовый", "#87071F"], ["814", "Тёмно-гранатовый", "#7B001B"], ["3713", "Очень светлый лососевый", "#FFE2E2"],
+      ["761", "Светло-лососевый", "#FFC9C9"], ["760", "Лососевый", "#F5ADAD"], ["3712", "Средний лососевый", "#F18787"],
+      ["3328", "Тёмно-лососевый", "#E36D6D"], ["347", "Очень тёмно-лососевый", "#BF2D2D"], ["819", "Светло-розовый детский", "#FFEEEB"],
+      ["818", "Розовый детский", "#FFDFD9"], ["776", "Средне-розовый", "#FCB0B9"], ["899", "Средний розовый", "#F27688"],
+      ["335", "Роза", "#EE546E"], ["326", "Очень тёмная роза", "#B33B4B"], ["605", "Очень светлая клюква", "#FFC0CD"],
+      ["603", "Клюквенный", "#FFA4BE"], ["601", "Тёмно-клюквенный", "#D1286A"], ["600", "Очень тёмная клюква", "#CD2F63"],
+      ["3805", "Цикламен", "#F3478B"], ["3804", "Тёмный цикламен", "#E02876"], ["917", "Сливовый", "#9B1359"],
+      ["915", "Тёмно-сливовый", "#820043"], ["3609", "Ультра светлая слива", "#F4AED5"], ["3607", "Светло-сливовый", "#C54989"],
+      ["554", "Светло-фиолетовый", "#DBB3CB"], ["553", "Фиолетовый", "#A3638B"], ["552", "Средний фиолетовый", "#803A6B"],
+      ["550", "Очень тёмный фиолетовый", "#5C184E"], ["211", "Светло-лавандовый", "#E3CBE3"], ["210", "Средне-лавандовый", "#C39FC3"],
+      ["209", "Тёмно-лавандовый", "#A37BA7"], ["208", "Очень тёмный лавандовый", "#835B8B"], ["3837", "Ультра тёмный лавандовый", "#6C3A6E"],
+      ["333", "Очень тёмный сине-фиолетовый", "#5C5478"], ["3747", "Очень светлый васильковый", "#D3D7ED"], ["341", "Светло-васильковый", "#B7BFDD"],
+      ["340", "Средний васильковый", "#ADA7C7"], ["3746", "Тёмно-васильковый", "#776B98"], ["794", "Светлый василёк", "#8F9CC1"],
+      ["793", "Средний василёк", "#707DA2"], ["792", "Тёмный василёк", "#555B7B"], ["791", "Очень тёмный василёк", "#464563"],
+      ["3807", "Васильковый синий", "#60678C"], ["828", "Ультра светлый голубой", "#C5E8ED"], ["827", "Очень светлый голубой", "#BDDDED"],
+      ["813", "Светло-голубой", "#A1C2D7"], ["826", "Средне-голубой", "#6B9EBF"], ["825", "Тёмно-голубой", "#4781A5"],
+      ["824", "Очень тёмно-голубой", "#396987"], ["996", "Средний электрик", "#30C2EC"], ["995", "Тёмный электрик", "#2696B6"],
+      ["3843", "Электрик синий", "#14AAD0"], ["800", "Бледно-дельфтский", "#C0CCDE"], ["809", "Дельфтский синий", "#94A8C6"],
+      ["799", "Средний дельфтский", "#748EB6"], ["798", "Тёмный дельфтский", "#466A9F"], ["797", "Королевский синий", "#13477D"],
+      ["796", "Тёмный королевский синий", "#11416D"], ["820", "Очень тёмный королевский", "#0E365C"], ["939", "Очень тёмный ночной синий", "#1B2853"],
+      ["3811", "Очень светлый бирюзовый", "#BCE3E6"], ["598", "Светло-бирюзовый", "#90C3CC"], ["597", "Бирюзовый", "#5BA3B3"],
+      ["3810", "Тёмно-бирюзовый", "#488E9A"], ["3808", "Ультра тёмно-бирюзовый", "#366970"], ["964", "Светлый морской волны", "#A9E2D8"],
+      ["959", "Средний морской волны", "#59C7B4"], ["958", "Тёмный морской волны", "#3EB6A1"], ["3812", "Очень тёмный морской", "#2F8C84"],
+      ["3849", "Светлый чирок", "#52B3A4"], ["3848", "Средний чирок", "#419392"], ["3847", "Тёмный чирок", "#347D75"],
+      ["704", "Ярко-шартрез", "#9ECF34"], ["702", "Келли зелёный", "#47A72F"], ["700", "Ярко-зелёный", "#07731B"],
+      ["699", "Насыщенный зелёный", "#056517"], ["907", "Светлый попугайный", "#C7E666"], ["906", "Средний попугайный", "#7FB335"],
+      ["905", "Тёмный попугайный", "#628A28"], ["904", "Очень тёмный попугайный", "#557822"], ["472", "Ультра светлый авокадо", "#D8E498"],
+      ["470", "Светлый авокадо", "#94AB4F"], ["469", "Зелёный авокадо", "#72843C"], ["937", "Средний авокадо", "#627133"],
+      ["936", "Очень тёмный авокадо", "#4C5826"], ["3348", "Светло-жёлто-зелёный", "#CCD9B1"], ["3347", "Средне-жёлто-зелёный", "#71935C"],
+      ["3345", "Тёмный охотничий зелёный", "#1B5915"], ["895", "Очень тёмный охотничий", "#1B5300"], ["319", "Очень тёмный фисташковый", "#205F2E"],
+      ["368", "Светло-фисташковый", "#A6C298"], ["320", "Средне-фисташковый", "#69885A"], ["503", "Средний сине-зелёный", "#7BAC94"],
+      ["501", "Тёмный сине-зелёный", "#396F52"], ["500", "Очень тёмный сине-зелёный", "#044D33"],
+      // Skin tones & warm tans
+      ["948", "Очень светлый персиковый", "#FEE7DA"], ["754", "Светлый телесный", "#F7CBBF"], ["3771", "Ультра светлый терракот", "#F4BBA9"],
+      ["758", "Очень светлый терракот", "#EEAA9B"], ["3778", "Светлый терракот", "#D98978"], ["356", "Средний терракот", "#C56A5B"],
+      ["3830", "Терракотовый", "#B95544"], ["3777", "Очень тёмный терракот", "#863022"], ["951", "Светлый бежевый", "#FFE2CF"],
+      ["3856", "Ультра светлый махагон", "#FFD3B5"], ["402", "Очень светлый махагон", "#F7A777"], ["3776", "Светлый махагон", "#CF7939"],
+      ["301", "Средний махагон", "#B35F2B"], ["400", "Тёмный махагон", "#8F430F"], ["300", "Очень тёмный махагон", "#6F2F00"],
+      ["739", "Ультра светлый загар", "#F8E4C8"], ["738", "Очень светлый загар", "#ECCC9E"], ["437", "Светлый загар", "#E4BB8E"],
+      ["436", "Загар (карамель)", "#CB9051"], ["435", "Очень светлый коричневый", "#B87748"], ["434", "Светло-коричневый", "#985E33"],
+      ["433", "Средне-коричневый", "#7A451F"], ["801", "Тёмный кофейно-коричневый", "#653919"], ["898", "Очень тёмный кофейный", "#492A13"],
+      ["938", "Ультра тёмный кофейный", "#361F0E"], ["3371", "Чёрно-коричневый", "#1E1108"], ["3828", "Ореховый", "#B78B61"],
+      ["422", "Светлый лесной орех", "#C69F7B"], ["420", "Тёмный лесной орех", "#A07042"], ["869", "Очень тёмный лесной орех", "#835E39"],
+      ["613", "Очень светлый серо-бежевый", "#DCC4AA"], ["612", "Светлый серо-бежевый", "#BC9A78"], ["611", "Серо-бежевый", "#967656"],
+      ["610", "Тёмный серо-бежевый", "#796047"], ["3787", "Тёмный коричнево-серый", "#625D50"], ["3021", "Очень тёмный коричнево-серый", "#4F4B41"],
+      // Cool & Neutral Grays + Black
+      ["762", "Очень светлый жемчужно-серый", "#ECECEC"], ["415", "Жемчужно-серый", "#D3D3D6"], ["318", "Светлый стальной серый", "#ABABAB"],
+      ["414", "Тёмный стальной серый", "#8C8C8C"], ["317", "Оловянно-серый", "#6C6C6C"], ["413", "Тёмный оловянно-серый", "#565656"],
+      ["3799", "Очень тёмный оловянный", "#424242"], ["844", "Ультра тёмный бобровый серый", "#484848"], ["310", "Чёрный", "#000000"]
+    ];
+
+    // Convert HEX to RGB and CIELAB for accurate perceptual color matching
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      const bigint = parseInt(clean, 16);
+      return {
+        r: (bigint >> 16) & 255,
+        g: (bigint >> 8) & 255,
+        b: bigint & 255
+      };
+    }
+
+    function rgbToLab(r, g, b) {
+      let R = r / 255, G = g / 255, B = b / 255;
+      R = R > 0.04045 ? Math.pow((R + 0.055) / 1.055, 2.4) : R / 12.92;
+      G = G > 0.04045 ? Math.pow((G + 0.055) / 1.055, 2.4) : G / 12.92;
+      B = B > 0.04045 ? Math.pow((B + 0.055) / 1.055, 2.4) : B / 12.92;
+
+      const X = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047;
+      const Y = (R * 0.2126 + G * 0.7152 + B * 0.0722) / 1.00000;
+      const Z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
+
+      const fx = X > 0.008856 ? Math.cbrt(X) : (7.787 * X) + 16 / 116;
+      const fy = Y > 0.008856 ? Math.cbrt(Y) : (7.787 * Y) + 16 / 116;
+      const fz = Z > 0.008856 ? Math.cbrt(Z) : (7.787 * Z) + 16 / 116;
+
+      return {
+        L: (116 * fy) - 16,
+        a: 500 * (fx - fy),
+        b: 200 * (fy - fz)
+      };
+    }
+
+    function deltaE76(lab1, lab2) {
+      const dL = lab1.L - lab2.L;
+      const da = lab1.a - lab2.a;
+      const db = lab1.b - lab2.b;
+      return dL * dL + da * da + db * db;
+    }
+
+    const DMC_CATALOG = DMC_RAW.map(([code, name, hex]) => {
+      const rgb = hexToRgb(hex);
+      const lab = rgbToLab(rgb.r, rgb.g, rgb.b);
+      const luminance = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+      return { code, name, hex, rgb, lab, isDark: luminance < 0.52 };
+    });
+
+    const DMC_MAP = Object.fromEntries(DMC_CATALOG.map(c => [c.code, c]));
+
+    // High-contrast distinct symbols for pattern charts (65 symbols)
+    const SYMBOLS = [
+      "A", "B", "C", "D", "E", "F", "G", "H", "K", "L", "M", "N", "P", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
+      "1", "2", "3", "4", "5", "6", "7", "8", "9",
+      "★", "▲", "●", "■", "◆", "✚", "✖", "♥", "♠", "♣", "♦", "☀", "✿", "❄", "⚡", "☾", "⚓",
+      "△", "○", "□", "◇", "▽", "◁", "▷", "⬡", "⬢", "⊕", "⊗", "⊞", "⊠", "⌘", "❖", "✦", "✪"
+    ];
+
+    // Paper Formats in mm (Width x Height in Portrait)
+    const PAPER_FORMATS = {
+      A5: { w: 148, h: 210, label: "A5" },
+      A4: { w: 210, h: 297, label: "A4" },
+      A3: { w: 297, h: 420, label: "A3" },
+      A2: { w: 420, h: 594, label: "A2" },
+      A1: { w: 594, h: 841, label: "A1" },
+      A0: { w: 841, h: 1189, label: "A0" }
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      sourceImage: null,
+      fileName: "Пример_Пейзаж.png",
+      fitMode: "cover", // 'cover' | 'contain'
+      paperFormat: "A4",
+      orientation: "portrait", // 'portrait' | 'landscape'
+      drillShape: "square", // 'square' (2.5mm) | 'round' (2.8mm)
+      detailScale: 100, // percentage
+      maxColors: 28,
+      brightness: 0,
+      contrast: 10,
+      dithering: true,
+
+      // Computed Pattern Data
+      cols: 84,
+      rows: 118,
+      grid: [], // Uint16Array or Array of palette indices (0..palette.length-1)
+      palette: [], // Array of { dmc: DMCObject, symbol: string }
+      activePaletteIndex: 0,
+
+      // View & Viewport
+      viewMode: "drills", // 'drills' | 'symbols' | 'original'
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+
+      // Editing Tools
+      tool: "brush", // 'brush' | 'fill' | 'replace' | 'picker' | 'pan'
+      brushSize: 1,
+      isDrawing: false,
+      isPanning: false,
+      spacePressed: false,
+      lastPanPos: { x: 0, y: 0 },
+      hoverCell: null,
+
+      // Undo / Redo Stacks
+      undoStack: [],
+      redoStack: [],
+
+      // Modal mode
+      dmcModalMode: "add", // 'add' | 'swap'
+      swapTargetPaletteIdx: null
+    };
+
+    // =========================================================================
+    // 3. UI HELPERS & TOAST NOTIFICATIONS
+    // =========================================================================
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const colors = {
+        info: "bg-slate-900 text-white border-slate-700",
+        success: "bg-emerald-700 text-white border-emerald-600",
+        warn: "bg-amber-600 text-white border-amber-500"
+      };
+      toast.className = `px-4 py-2.5 rounded-xl shadow-lg border text-xs font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove("translate-y-2", "opacity-0");
+      });
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 4. SAMPLE IMAGE GENERATOR (Runs immediately on startup)
+    // =========================================================================
+    function loadSampleArtwork() {
+      const off = document.createElement("canvas");
+      off.width = 600;
+      off.height = 840;
+      const ctx = off.getContext("2d");
+
+      // Sunset Mountain & Lake Landscape (great for testing vibrant DMC colors)
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, 520);
+      skyGrad.addColorStop(0, "#1e1b4b");
+      skyGrad.addColorStop(0.32, "#6d28d9");
+      skyGrad.addColorStop(0.58, "#db2777");
+      skyGrad.addColorStop(0.8, "#f97316");
+      skyGrad.addColorStop(1, "#fde047");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, 600, 520);
+
+      // Glowing Sun
+      const sunGrad = ctx.createRadialGradient(300, 390, 15, 300, 390, 130);
+      sunGrad.addColorStop(0, "#ffffff");
+      sunGrad.addColorStop(0.35, "#fef08a");
+      sunGrad.addColorStop(0.7, "rgba(251, 146, 60, 0.45)");
+      sunGrad.addColorStop(1, "rgba(251, 146, 60, 0)");
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(300, 390, 130, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Distant Mountains
+      ctx.fillStyle = "#4c1d95";
+      ctx.beginPath();
+      ctx.moveTo(0, 480);
+      ctx.lineTo(110, 330);
+      ctx.lineTo(230, 440);
+      ctx.lineTo(360, 300);
+      ctx.lineTo(490, 420);
+      ctx.lineTo(600, 340);
+      ctx.lineTo(600, 520);
+      ctx.lineTo(0, 520);
+      ctx.closePath();
+      ctx.fill();
+
+      // Snow/Sunset highlights on peaks
+      ctx.fillStyle = "#f472b6";
+      ctx.beginPath();
+      ctx.moveTo(360, 300);
+      ctx.lineTo(325, 345);
+      ctx.lineTo(355, 340);
+      ctx.lineTo(380, 365);
+      ctx.lineTo(410, 355);
+      ctx.closePath();
+      ctx.fill();
+
+      // Midground Hills
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.moveTo(0, 520);
+      ctx.lineTo(0, 440);
+      ctx.quadraticCurveTo(180, 390, 340, 490);
+      ctx.quadraticCurveTo(480, 420, 600, 460);
+      ctx.lineTo(600, 520);
+      ctx.closePath();
+      ctx.fill();
+
+      // Lake Reflection
+      const lakeGrad = ctx.createLinearGradient(0, 520, 0, 840);
+      lakeGrad.addColorStop(0, "#f59e0b");
+      lakeGrad.addColorStop(0.25, "#be185d");
+      lakeGrad.addColorStop(0.6, "#312e81");
+      lakeGrad.addColorStop(1, "#0f172a");
+      ctx.fillStyle = lakeGrad;
+      ctx.fillRect(0, 520, 600, 320);
+
+      // Sun shimmer on water
+      ctx.fillStyle = "rgba(254, 240, 138, 0.75)";
+      for (let i = 0; i < 18; i++) {
+        const y = 528 + i * 14;
+        const w = Math.max(12, 130 - i * 6);
+        ctx.fillRect(300 - w / 2 + Math.sin(i) * 8, y, w, 4);
+      }
+
+      // Foreground Pine Trees Silhouette
+      ctx.fillStyle = "#090d16";
+      const drawPine = (x, baseY, h, w) => {
+        for (let tier = 0; tier < 4; tier++) {
+          const ty = baseY - h * (0.25 + tier * 0.2);
+          const tw = w * (1 - tier * 0.2);
+          ctx.beginPath();
+          ctx.moveTo(x, ty - h * 0.35);
+          ctx.lineTo(x - tw / 2, ty);
+          ctx.lineTo(x + tw / 2, ty);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.fillRect(x - 4, baseY - h * 0.25, 8, h * 0.25);
+      };
+      drawPine(55, 840, 260, 95);
+      drawPine(125, 840, 190, 75);
+      drawPine(540, 840, 280, 105);
+      drawPine(475, 840, 200, 75);
+
+      const img = new Image();
+      img.onload = () => {
+        state.sourceImage = img;
+        state.fileName = "Закат_в_горах_пример.png";
+        document.getElementById("file-name-label").textContent = state.fileName;
+        document.getElementById("thumb-preview").src = off.toDataURL();
+        regeneratePattern(true);
+      };
+      img.src = off.toDataURL();
+    }
+
+    // =========================================================================
+    // 5. IMAGE UPLOAD & DRAG-AND-DROP
+    // =========================================================================
+    function handleImageFile(file) {
+      if (!file || !file.type.startsWith("image/")) {
+        showToast("Пожалуйста, выберите изображение (JPG, PNG, WebP)", "warn");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          state.sourceImage = img;
+          state.fileName = file.name;
+          document.getElementById("file-name-label").textContent = file.name;
+          document.getElementById("thumb-preview").src = e.target.result;
+          regeneratePattern(true);
+          showToast(`Изображение «${file.name}» загружено`, "success");
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // =========================================================================
+    // 6. PATTERN QUANTIZATION & CIELAB DMC MATCHING ENGINE
+    // =========================================================================
+    function computeGridDimensions() {
+      const fmt = PAPER_FORMATS[state.paperFormat];
+      const physW = state.orientation === "portrait" ? fmt.w : fmt.h;
+      const physH = state.orientation === "portrait" ? fmt.h : fmt.w;
+      const pitch = state.drillShape === "square" ? 2.5 : 2.8; // mm per drill
+      const scale = state.detailScale / 100;
+
+      const cols = Math.max(16, Math.round((physW / pitch) * scale));
+      const rows = Math.max(16, Math.round((physH / pitch) * scale));
+      state.cols = cols;
+      state.rows = rows;
+
+      document.getElementById("grid-size-badge").textContent = `${cols} × ${rows} страз`;
+      document.getElementById("total-drills-badge").textContent = `${(cols * rows).toLocaleString("ru-RU")} шт.`;
+    }
+
+    function regeneratePattern(resetViewport = false) {
+      if (!state.sourceImage) return;
+      computeGridDimensions();
+
+      const { cols, rows } = state;
+      const offCanvas = document.createElement("canvas");
+      offCanvas.width = cols;
+      offCanvas.height = rows;
+      const ctx = offCanvas.getContext("2d");
+
+      // White background for 'contain' mode
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, cols, rows);
+
+      const imgW = state.sourceImage.width;
+      const imgH = state.sourceImage.height;
+      const targetRatio = cols / rows;
+      const imgRatio = imgW / imgH;
+
+      let sx = 0, sy = 0, sw = imgW, sh = imgH;
+      let dx = 0, dy = 0, dw = cols, dh = rows;
+
+      if (state.fitMode === "cover") {
+        if (imgRatio > targetRatio) {
+          sw = imgH * targetRatio;
+          sx = (imgW - sw) / 2;
+        } else {
+          sh = imgW / targetRatio;
+          sy = (imgH - sh) / 2;
+        }
+      } else {
+        if (imgRatio > targetRatio) {
+          dh = cols / imgRatio;
+          dy = (rows - dh) / 2;
+        } else {
+          dw = rows * imgRatio;
+          dx = (cols - dw) / 2;
+        }
+      }
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(state.sourceImage, sx, sy, sw, sh, dx, dy, dw, dh);
+
+      const imgData = ctx.getImageData(0, 0, cols, rows);
+      const data = imgData.data;
+
+      // Apply Brightness & Contrast
+      const bAdj = (state.brightness / 100) * 255;
+      const cFactor = (259 * (state.contrast + 255)) / (255 * (259 - state.contrast));
+
+      const totalPixels = cols * rows;
+      const pixelsRgb = new Float32Array(totalPixels * 3);
+
+      for (let i = 0; i < totalPixels; i++) {
+        let r = data[i * 4];
+        let g = data[i * 4 + 1];
+        let b = data[i * 4 + 2];
+
+        r = Math.min(255, Math.max(0, cFactor * (r + bAdj - 128) + 128));
+        g = Math.min(255, Math.max(0, cFactor * (g + bAdj - 128) + 128));
+        b = Math.min(255, Math.max(0, cFactor * (b + bAdj - 128) + 128));
+
+        pixelsRgb[i * 3] = r;
+        pixelsRgb[i * 3 + 1] = g;
+        pixelsRgb[i * 3 + 2] = b;
+      }
+
+      // Step 1: Map sample pixels to nearest DMC colors to find top N dominant DMC colors
+      const dmcVotes = new Map();
+      const stride = totalPixels > 18000 ? 2 : 1; // speed optimization for huge A0 grids
+      for (let i = 0; i < totalPixels; i += stride) {
+        const lab = rgbToLab(pixelsRgb[i * 3], pixelsRgb[i * 3 + 1], pixelsRgb[i * 3 + 2]);
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let c = 0; c < DMC_CATALOG.length; c++) {
+          const d = deltaE76(lab, DMC_CATALOG[c].lab);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = c;
+          }
+        }
+        dmcVotes.set(bestIdx, (dmcVotes.get(bestIdx) || 0) + 1);
+      }
+
+      // Sort DMC candidates by frequency, ensuring perceptual diversity when selecting maxColors
+      const sortedCandidates = Array.from(dmcVotes.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([idx]) => DMC_CATALOG[idx]);
+
+      const selectedDmc = [];
+      // First pass: pick colors with minimum perceptual distance threshold so palette covers accents too
+      const minDeltaSq = state.maxColors <= 12 ? 220 : state.maxColors <= 25 ? 110 : 45;
+      for (const cand of sortedCandidates) {
+        if (selectedDmc.length >= state.maxColors) break;
+        const tooClose = selectedDmc.some(existing => deltaE76(existing.lab, cand.lab) < minDeltaSq);
+        if (!tooClose) {
+          selectedDmc.push(cand);
+        }
+      }
+      // Fill remaining slots up to maxColors with top remaining candidates
+      for (const cand of sortedCandidates) {
+        if (selectedDmc.length >= state.maxColors) break;
+        if (!selectedDmc.includes(cand)) {
+          selectedDmc.push(cand);
+        }
+      }
+      if (selectedDmc.length === 0) selectedDmc.push(DMC_MAP["310"]);
+
+      // Build palette with symbols
+      state.palette = selectedDmc.map((dmc, idx) => ({
+        dmc,
+        symbol: SYMBOLS[idx % SYMBOLS.length]
+      }));
+      state.activePaletteIndex = 0;
+
+      // Step 2: Quantize full grid using CIELAB nearest neighbor + optional Floyd-Steinberg dithering
+      const grid = new Uint16Array(totalPixels);
+      const cache = new Map();
+
+      function findNearestInPalette(r, g, b) {
+        const cr = Math.max(0, Math.min(255, Math.round(r)));
+        const cg = Math.max(0, Math.min(255, Math.round(g)));
+        const cb = Math.max(0, Math.min(255, Math.round(b)));
+        // Quantize key slightly for fast lookup
+        const key = ((cr >> 1) << 14) | ((cg >> 1) << 7) | (cb >> 1);
+        if (cache.has(key)) return cache.get(key);
+
+        const lab = rgbToLab(cr, cg, cb);
+        let best = 0;
+        let minD = Infinity;
+        for (let p = 0; p < state.palette.length; p++) {
+          const d = deltaE76(lab, state.palette[p].dmc.lab);
+          if (d < minD) {
+            minD = d;
+            best = p;
+          }
+        }
+        cache.set(key, best);
+        return best;
+      }
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const idx = y * cols + x;
+          const oldR = pixelsRgb[idx * 3];
+          const oldG = pixelsRgb[idx * 3 + 1];
+          const oldB = pixelsRgb[idx * 3 + 2];
+
+          const palIdx = findNearestInPalette(oldR, oldG, oldB);
+          grid[idx] = palIdx;
+
+          if (state.dithering) {
+            const chosen = state.palette[palIdx].dmc.rgb;
+            const errR = (oldR - chosen.r) * 0.65; // damped FS dithering for cleaner mosaic clusters
+            const errG = (oldG - chosen.g) * 0.65;
+            const errB = (oldB - chosen.b) * 0.65;
+
+            const distribute = (nx, ny, weight) => {
+              if (nx >= 0 && nx < cols && ny >= 0 && ny < rows) {
+                const nIdx = (ny * cols + nx) * 3;
+                pixelsRgb[nIdx] += errR * weight;
+                pixelsRgb[nIdx + 1] += errG * weight;
+                pixelsRgb[nIdx + 2] += errB * weight;
+              }
+            };
+            distribute(x + 1, y, 7 / 16);
+            distribute(x - 1, y + 1, 3 / 16);
+            distribute(x, y + 1, 5 / 16);
+            distribute(x + 1, y + 1, 1 / 16);
+          }
+        }
+      }
+
+      state.grid = grid;
+      state.undoStack = [];
+      state.redoStack = [];
+      updateUndoRedoButtons();
+      updateActiveColorUI();
+      updateDmcLegendUI();
+
+      if (resetViewport) {
+        fitCanvasToScreen();
+      } else {
+        renderCanvas();
+      }
+    }
+
+    // =========================================================================
+    // 7. INTERACTIVE CANVAS RENDERING (Drills, Symbols, Original, Coordinates)
+    // =========================================================================
+    const canvas = document.getElementById("mosaic-canvas");
+    const ctx = canvas.getContext("2d");
+
+    function resizeCanvas() {
+      const wrapper = document.getElementById("canvas-wrapper");
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = wrapper.clientWidth * dpr;
+      canvas.height = wrapper.clientHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderCanvas();
+    }
+
+    function fitCanvasToScreen() {
+      const wrapper = document.getElementById("canvas-wrapper");
+      const pad = 48;
+      const availW = Math.max(200, wrapper.clientWidth - pad * 2);
+      const availH = Math.max(200, wrapper.clientHeight - pad * 2);
+      const baseCell = 14;
+      const schemeW = state.cols * baseCell;
+      const schemeH = state.rows * baseCell;
+
+      state.zoom = Math.min(availW / schemeW, availH / schemeH, 2.5);
+      state.zoom = Math.max(0.15, state.zoom);
+
+      const drawnW = schemeW * state.zoom;
+      const drawnH = schemeH * state.zoom;
+      state.panX = (wrapper.clientWidth - drawnW) / 2;
+      state.panY = (wrapper.clientHeight - drawnH) / 2;
+
+      document.getElementById("zoom-level-label").textContent = `${Math.round(state.zoom * 100)}%`;
+      renderCanvas();
+    }
+
+    function zoomCanvas(factor, centerX = null, centerY = null) {
+      const wrapper = document.getElementById("canvas-wrapper");
+      const cx = centerX !== null ? centerX : wrapper.clientWidth / 2;
+      const cy = centerY !== null ? centerY : wrapper.clientHeight / 2;
+
+      const oldZoom = state.zoom;
+      const newZoom = Math.min(6, Math.max(0.12, oldZoom * factor));
+      const scaleRatio = newZoom / oldZoom;
+
+      state.panX = cx - (cx - state.panX) * scaleRatio;
+      state.panY = cy - (cy - state.panY) * scaleRatio;
+      state.zoom = newZoom;
+
+      document.getElementById("zoom-level-label").textContent = `${Math.round(state.zoom * 100)}%`;
+      renderCanvas();
+    }
+
+    function renderCanvas() {
+      const wrapper = document.getElementById("canvas-wrapper");
+      const W = wrapper.clientWidth;
+      const H = wrapper.clientHeight;
+      ctx.clearRect(0, 0, W, H);
+
+      if (!state.grid || state.grid.length === 0) return;
+
+      const baseCell = 14;
+      const cell = baseCell * state.zoom;
+      const totalW = state.cols * cell;
+      const totalH = state.rows * cell;
+
+      // Drop shadow & dark canvas backing board
+      ctx.save();
+      ctx.shadowColor = "rgba(15, 23, 42, 0.28)";
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetY = 8;
+      ctx.fillStyle = state.viewMode === "symbols" ? "#ffffff" : "#1e293b";
+      ctx.fillRect(state.panX, state.panY, totalW, totalH);
+      ctx.restore();
+
+      // Original image mode
+      if (state.viewMode === "original" && state.sourceImage) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(state.panX, state.panY, totalW, totalH);
+        ctx.clip();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(state.panX, state.panY, totalW, totalH);
+
+        const imgW = state.sourceImage.width;
+        const imgH = state.sourceImage.height;
+        const targetRatio = totalW / totalH;
+        const imgRatio = imgW / imgH;
+        let sx = 0, sy = 0, sw = imgW, sh = imgH;
+        let dx = state.panX, dy = state.panY, dw = totalW, dh = totalH;
+
+        if (state.fitMode === "cover") {
+          if (imgRatio > targetRatio) {
+            sw = imgH * targetRatio;
+            sx = (imgW - sw) / 2;
+          } else {
+            sh = imgW / targetRatio;
+            sy = (imgH - sh) / 2;
+          }
+        } else {
+          if (imgRatio > targetRatio) {
+            dh = totalW / imgRatio;
+            dy = state.panY + (totalH - dh) / 2;
+          } else {
+            dw = totalH * imgRatio;
+            dx = state.panX + (totalW - dw) / 2;
+          }
+        }
+        ctx.drawImage(state.sourceImage, sx, sy, sw, sh, dx, dy, dw, dh);
+        ctx.restore();
+        return;
+      }
+
+      // Frustum culling: only render visible cells
+      const startCol = Math.max(0, Math.floor(-state.panX / cell));
+      const endCol = Math.min(state.cols - 1, Math.ceil((W - state.panX) / cell));
+      const startRow = Math.max(0, Math.floor(-state.panY / cell));
+      const endRow = Math.min(state.rows - 1, Math.ceil((H - state.panY) / cell));
+
+      const isSymbolView = state.viewMode === "symbols";
+      const isRound = state.drillShape === "round";
+
+      if (isSymbolView && cell >= 10) {
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const fontSize = Math.max(7, Math.floor(cell * 0.58));
+        ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
+      }
+
+      for (let r = startRow; r <= endRow; r++) {
+        const y = state.panY + r * cell;
+        const rowOffset = r * state.cols;
+
+        for (let c = startCol; c <= endCol; c++) {
+          const x = state.panX + c * cell;
+          const palIdx = state.grid[rowOffset + c];
+          const item = state.palette[palIdx];
+          if (!item) continue;
+
+          const { hex, isDark } = item.dmc;
+
+          if (isSymbolView) {
+            // Printable/Chart Cell
+            ctx.fillStyle = hex;
+            ctx.fillRect(x, y, cell, cell);
+
+            if (cell >= 6) {
+              ctx.strokeStyle = "rgba(15, 23, 42, 0.22)";
+              ctx.lineWidth = 0.7;
+              ctx.strokeRect(x, y, cell, cell);
+            }
+
+            if (cell >= 10) {
+              ctx.fillStyle = isDark ? "#ffffff" : "#0f172a";
+              ctx.fillText(item.symbol, x + cell / 2, y + cell / 2 + 0.5);
+            }
+          } else {
+            // Realistic Diamond Drill View
+            if (isRound) {
+              const cx = x + cell / 2;
+              const cy = y + cell / 2;
+              const rad = cell * 0.46;
+
+              ctx.fillStyle = hex;
+              ctx.beginPath();
+              ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+              ctx.fill();
+
+              if (cell >= 7) {
+                // Facet specular highlight
+                ctx.fillStyle = "rgba(255, 255, 255, 0.34)";
+                ctx.beginPath();
+                ctx.arc(cx - rad * 0.28, cy - rad * 0.28, rad * 0.26, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = "rgba(0, 0, 0, 0.25)";
+                ctx.lineWidth = 0.6;
+                ctx.stroke();
+              }
+            } else {
+              // Square faceted diamond
+              const gap = cell >= 6 ? 0.5 : 0;
+              const size = cell - gap * 2;
+              ctx.fillStyle = hex;
+              ctx.fillRect(x + gap, y + gap, size, size);
+
+              if (cell >= 8) {
+                // Top-left bevel highlight & bottom-right shadow
+                ctx.fillStyle = "rgba(255, 255, 255, 0.26)";
+                ctx.beginPath();
+                ctx.moveTo(x + gap, y + gap);
+                ctx.lineTo(x + gap + size, y + gap);
+                ctx.lineTo(x + gap + size * 0.78, y + gap + size * 0.22);
+                ctx.lineTo(x + gap + size * 0.22, y + gap + size * 0.22);
+                ctx.lineTo(x + gap + size * 0.22, y + gap + size * 0.78);
+                ctx.lineTo(x + gap, y + gap + size);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+                ctx.beginPath();
+                ctx.moveTo(x + gap + size, y + gap + size);
+                ctx.lineTo(x + gap, y + gap + size);
+                ctx.lineTo(x + gap + size * 0.22, y + gap + size * 0.78);
+                ctx.lineTo(x + gap + size * 0.78, y + gap + size * 0.78);
+                ctx.lineTo(x + gap + size * 0.78, y + gap + size * 0.22);
+                ctx.lineTo(x + gap + size, y + gap);
+                ctx.closePath();
+                ctx.fill();
+              }
+            }
+          }
+        }
+      }
+
+      // Bold 10x10 Grid Lines in Symbol Mode
+      if (isSymbolView && cell >= 5) {
+        ctx.strokeStyle = "rgba(79, 70, 229, 0.55)";
+        ctx.lineWidth = 1.4;
+        for (let c = 0; c <= state.cols; c += 10) {
+          const gx = state.panX + c * cell;
+          ctx.beginPath();
+          ctx.moveTo(gx, state.panY);
+          ctx.lineTo(gx, state.panY + totalH);
+          ctx.stroke();
+        }
+        for (let r = 0; r <= state.rows; r += 10) {
+          const gy = state.panY + r * cell;
+          ctx.beginPath();
+          ctx.moveTo(state.panX, gy);
+          ctx.lineTo(state.panX + totalW, gy);
+          ctx.stroke();
+        }
+      }
+
+      // Hover Brush Preview Outline
+      if (state.hoverCell && state.tool !== "pan") {
+        const { col, row } = state.hoverCell;
+        const radius = state.tool === "brush" ? Math.floor(state.brushSize / 2) : 0;
+        const c0 = Math.max(0, col - radius);
+        const r0 = Math.max(0, row - radius);
+        const c1 = Math.min(state.cols - 1, col + radius);
+        const r1 = Math.min(state.rows - 1, row + radius);
+
+        ctx.strokeStyle = "#4f46e5";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(
+          state.panX + c0 * cell,
+          state.panY + r0 * cell,
+          (c1 - c0 + 1) * cell,
+          (r1 - r0 + 1) * cell
+        );
+      }
+    }
+
+    // =========================================================================
+    // 8. MANUAL EDITING TOOLS (Brush, Fill, Global Replace, Eyedropper, Undo)
+    // =========================================================================
+    function pushUndoSnapshot() {
+      if (state.undoStack.length >= 25) state.undoStack.shift();
+      state.undoStack.push(new Uint16Array(state.grid));
+      state.redoStack = [];
+      updateUndoRedoButtons();
+    }
+
+    function undo() {
+      if (state.undoStack.length === 0) return;
+      state.redoStack.push(new Uint16Array(state.grid));
+      state.grid = state.undoStack.pop();
+      updateUndoRedoButtons();
+      updateDmcLegendUI();
+      renderCanvas();
+    }
+
+    function redo() {
+      if (state.redoStack.length === 0) return;
+      state.undoStack.push(new Uint16Array(state.grid));
+      state.grid = state.redoStack.pop();
+      updateUndoRedoButtons();
+      updateDmcLegendUI();
+      renderCanvas();
+    }
+
+    function updateUndoRedoButtons() {
+      document.getElementById("btn-undo").disabled = state.undoStack.length === 0;
+      document.getElementById("btn-redo").disabled = state.redoStack.length === 0;
+    }
+
+    function getCellFromClientPos(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const cell = 14 * state.zoom;
+      const col = Math.floor((x - state.panX) / cell);
+      const row = Math.floor((y - state.panY) / cell);
+      if (col >= 0 && col < state.cols && row >= 0 && row < state.rows) {
+        return { col, row };
+      }
+      return null;
+    }
+
+    function applyToolAtCell(cellPos, isInitialClick = false) {
+      if (!cellPos) return;
+      const { col, row } = cellPos;
+      const idx = row * state.cols + col;
+      const targetPalIdx = state.grid[idx];
+
+      if (state.tool === "picker") {
+        state.activePaletteIndex = targetPalIdx;
+        updateActiveColorUI();
+        updateDmcLegendUI();
+        const picked = state.palette[targetPalIdx].dmc;
+        showToast(`Выбран цвет DMC ${picked.code} (${picked.name})`);
+        setTool("brush");
+        return;
+      }
+
+      if (state.tool === "brush") {
+        const radius = Math.floor(state.brushSize / 2);
+        let changed = false;
+        for (let r = row - radius; r <= row + radius; r++) {
+          for (let c = col - radius; c <= col + radius; c++) {
+            if (r >= 0 && r < state.rows && c >= 0 && c < state.cols) {
+              const i = r * state.cols + c;
+              if (state.grid[i] !== state.activePaletteIndex) {
+                state.grid[i] = state.activePaletteIndex;
+                changed = true;
+              }
+            }
+          }
+        }
+        if (changed) {
+          renderCanvas();
+        }
+      } else if (state.tool === "fill" && isInitialClick) {
+        if (targetPalIdx === state.activePaletteIndex) return;
+        pushUndoSnapshot();
+        // BFS Flood fill
+        const queue = [[col, row]];
+        const visited = new Uint8Array(state.cols * state.rows);
+        visited[idx] = 1;
+
+        while (queue.length > 0) {
+          const [cx, cy] = queue.shift();
+          const cIdx = cy * state.cols + cx;
+          state.grid[cIdx] = state.activePaletteIndex;
+
+          const neighbors = [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]];
+          for (const [nx, ny] of neighbors) {
+            if (nx >= 0 && nx < state.cols && ny >= 0 && ny < state.rows) {
+              const nIdx = ny * state.cols + nx;
+              if (!visited[nIdx] && state.grid[nIdx] === targetPalIdx) {
+                visited[nIdx] = 1;
+                queue.push([nx, ny]);
+              }
+            }
+          }
+        }
+        updateDmcLegendUI();
+        renderCanvas();
+      } else if (state.tool === "replace" && isInitialClick) {
+        if (targetPalIdx === state.activePaletteIndex) return;
+        pushUndoSnapshot();
+        let count = 0;
+        for (let i = 0; i < state.grid.length; i++) {
+          if (state.grid[i] === targetPalIdx) {
+            state.grid[i] = state.activePaletteIndex;
+            count++;
+          }
+        }
+        updateDmcLegendUI();
+        renderCanvas();
+        showToast(`Заменено ${count} страз на DMC ${state.palette[state.activePaletteIndex].dmc.code}`, "success");
+      }
+    }
+
+    // Canvas Mouse & Touch Event Listeners
+    const canvasWrapper = document.getElementById("canvas-wrapper");
+
+    canvasWrapper.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const factor = e.deltaY < 0 ? 1.15 : 0.87;
+      zoomCanvas(factor, e.clientX - rect.left, e.clientY - rect.top);
+    }, { passive: false });
+
+    canvasWrapper.addEventListener("mousedown", (e) => {
+      if (e.button === 1 || state.tool === "pan" || state.spacePressed) {
+        state.isPanning = true;
+        state.lastPanPos = { x: e.clientX, y: e.clientY };
+        canvasWrapper.style.cursor = "grabbing";
+        return;
+      }
+      if (e.button === 0) {
+        const cellPos = getCellFromClientPos(e.clientX, e.clientY);
+        if (cellPos) {
+          if (state.tool === "brush") pushUndoSnapshot();
+          state.isDrawing = true;
+          applyToolAtCell(cellPos, true);
+        }
+      }
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (state.isPanning) {
+        state.panX += e.clientX - state.lastPanPos.x;
+        state.panY += e.clientY - state.lastPanPos.y;
+        state.lastPanPos = { x: e.clientX, y: e.clientY };
+        renderCanvas();
+        return;
+      }
+
+      const cellPos = getCellFromClientPos(e.clientX, e.clientY);
+      state.hoverCell = cellPos;
+
+      if (cellPos) {
+        const palIdx = state.grid[cellPos.row * state.cols + cellPos.col];
+        const entry = state.palette[palIdx];
+        document.getElementById("hover-coords").textContent = `X:${cellPos.col + 1}, Y:${cellPos.row + 1}`;
+        if (entry) {
+          document.getElementById("hover-dmc-info").textContent = `[${entry.symbol}] DMC ${entry.dmc.code} — ${entry.dmc.name}`;
+        }
+        if (state.isDrawing && state.tool === "brush") {
+          applyToolAtCell(cellPos, false);
+        } else {
+          renderCanvas();
+        }
+      }
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (state.isDrawing) {
+        state.isDrawing = false;
+        updateDmcLegendUI();
+      }
+      if (state.isPanning) {
+        state.isPanning = false;
+        canvasWrapper.style.cursor = state.tool === "pan" ? "grab" : "crosshair";
+      }
+    });
+
+    // Touch Support for Mobile/Tablet
+    let lastTouchDist = null;
+    canvasWrapper.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        lastTouchDist = Math.hypot(dx, dy);
+        state.lastPanPos = {
+          x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+          y: (e.touches[0].clientY + e.touches[1].clientY) / 2
+        };
+      } else if (e.touches.length === 1) {
+        const t = e.touches[0];
+        if (state.tool === "pan") {
+          state.isPanning = true;
+          state.lastPanPos = { x: t.clientX, y: t.clientY };
+        } else {
+          const cellPos = getCellFromClientPos(t.clientX, t.clientY);
+          if (cellPos) {
+            if (state.tool === "brush") pushUndoSnapshot();
+            state.isDrawing = true;
+            applyToolAtCell(cellPos, true);
+          }
+        }
+      }
+    }, { passive: false });
+
+    canvasWrapper.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      if (e.touches.length === 2 && lastTouchDist) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const rect = canvas.getBoundingClientRect();
+
+        zoomCanvas(dist / lastTouchDist, midX - rect.left, midY - rect.top);
+        state.panX += midX - state.lastPanPos.x;
+        state.panY += midY - state.lastPanPos.y;
+        state.lastPanPos = { x: midX, y: midY };
+        lastTouchDist = dist;
+        renderCanvas();
+      } else if (e.touches.length === 1) {
+        const t = e.touches[0];
+        if (state.isPanning) {
+          state.panX += t.clientX - state.lastPanPos.x;
+          state.panY += t.clientY - state.lastPanPos.y;
+          state.lastPanPos = { x: t.clientX, y: t.clientY };
+          renderCanvas();
+        } else if (state.isDrawing && state.tool === "brush") {
+          const cellPos = getCellFromClientPos(t.clientX, t.clientY);
+          if (cellPos) applyToolAtCell(cellPos, false);
+        }
+      }
+    }, { passive: false });
+
+    canvasWrapper.addEventListener("touchend", () => {
+      lastTouchDist = null;
+      if (state.isDrawing) {
+        state.isDrawing = false;
+        updateDmcLegendUI();
+      }
+      state.isPanning = false;
+    });
+
+    // Keyboard shortcuts (Ctrl+Z, Ctrl+Y, Spacebar Pan)
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+      } else if (e.code === "Space" && !state.spacePressed) {
+        state.spacePressed = true;
+        canvasWrapper.style.cursor = "grab";
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "Space") {
+        state.spacePressed = false;
+        canvasWrapper.style.cursor = state.tool === "pan" ? "grab" : "crosshair";
+      }
+    });
+
+    // =========================================================================
+    // 9. DMC LEGEND, SHOPPING LIST & PALETTE MANAGEMENT
+    // =========================================================================
+    function computeColorCounts() {
+      const counts = new Uint32Array(state.palette.length);
+      for (let i = 0; i < state.grid.length; i++) {
+        counts[state.grid[i]]++;
+      }
+      return counts;
+    }
+
+    function updateActiveColorUI() {
+      const entry = state.palette[state.activePaletteIndex];
+      if (!entry) return;
+      const swatch = document.getElementById("active-color-swatch");
+      swatch.style.backgroundColor = entry.dmc.hex;
+      swatch.style.color = entry.dmc.isDark ? "#ffffff" : "#0f172a";
+      swatch.textContent = entry.symbol;
+
+      document.getElementById("active-color-code").textContent = `DMC ${entry.dmc.code}`;
+      document.getElementById("active-color-name").textContent = entry.dmc.name;
+    }
+
+    function updateDmcLegendUI() {
+      const counts = computeColorCounts();
+      const listEl = document.getElementById("dmc-legend-list");
+      listEl.innerHTML = "";
+
+      let totalDrills = 0;
+      let totalBags = 0;
+      let activeUsedColors = 0;
+
+      // Build sortable list preserving original palette index
+      const items = state.palette.map((entry, idx) => ({
+        entry,
+        idx,
+        count: counts[idx]
+      })).sort((a, b) => b.count - a.count);
+
+      items.forEach(({ entry, idx, count }) => {
+        if (count > 0) activeUsedColors++;
+        totalDrills += count;
+        // 1 bag = 200 drills, add +15% spare safety buffer
+        const bags = count > 0 ? Math.ceil((count * 1.15) / 200) : 0;
+        totalBags += bags;
+
+        const isSelected = idx === state.activePaletteIndex;
+        const row = document.createElement("div");
+        row.className = `grid grid-cols-12 items-center px-3 py-2 text-xs transition-colors cursor-pointer ${
+          isSelected ? "bg-indigo-50/90 ring-1 ring-inset ring-indigo-300" : "hover:bg-slate-50"
+        } ${count === 0 ? "opacity-55" : ""}`;
+
+        row.onclick = () => {
+          state.activePaletteIndex = idx;
+          updateActiveColorUI();
+          updateDmcLegendUI();
+        };
+
+        row.innerHTML = `
+          <div class="col-span-2 flex items-center">
+            <span class="w-7 h-7 rounded-lg border border-slate-300/80 shadow-2xs flex items-center justify-center font-mono-code font-bold text-xs"
+                  style="background-color: ${entry.dmc.hex}; color: ${entry.dmc.isDark ? "#fff" : "#0f172a"}">
+              ${entry.symbol}
+            </span>
+          </div>
+          <div class="col-span-5 pr-1 min-w-0">
+            <div class="font-bold text-slate-800 font-mono-code text-[11px]">DMC ${entry.dmc.code}</div>
+            <div class="text-[11px] text-slate-500 truncate" title="${entry.dmc.name}">${entry.dmc.name}</div>
+          </div>
+          <div class="col-span-3 text-right font-mono-code">
+            <div class="font-bold text-slate-800 text-[11px]">${count.toLocaleString("ru-RU")}</div>
+            <div class="text-[10px] text-indigo-600 font-semibold">${bags} пак.</div>
+          </div>
+          <div class="col-span-2 text-right">
+            <button onclick="event.stopPropagation(); openSwapDmcModal(${idx})" 
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer" 
+                    title="Заменить оттенок DMC">
+              <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+
+      document.getElementById("used-colors-count").textContent = `${activeUsedColors} цветов`;
+      document.getElementById("stat-total-drills").textContent = totalDrills.toLocaleString("ru-RU");
+      document.getElementById("stat-total-bags").textContent = `${totalBags} шт.`;
+      document.getElementById("stat-total-weight").textContent = `${Math.round(totalDrills * 0.005)} г`;
+
+      lucide.createIcons();
+    }
+
+    // Add / Swap DMC Color Modal Logic
+    function openAddDmcModal() {
+      state.dmcModalMode = "add";
+      document.getElementById("dmc-modal-title").textContent = "Добавить цвет DMC в палитру";
+      document.getElementById("dmc-modal-subtitle").textContent = "Новый оттенок станет доступен для рисования кистью и заливки";
+      document.getElementById("dmc-search-input").value = "";
+      renderDmcCatalogGrid("");
+      document.getElementById("dmc-picker-modal").classList.remove("hidden");
+      document.getElementById("dmc-picker-modal").classList.add("flex");
+    }
+
+    function openSwapDmcModal(paletteIdx) {
+      state.dmcModalMode = "swap";
+      state.swapTargetPaletteIdx = paletteIdx;
+      const oldDmc = state.palette[paletteIdx].dmc;
+      document.getElementById("dmc-modal-title").textContent = `Заменить DMC ${oldDmc.code} (${oldDmc.name})`;
+      document.getElementById("dmc-modal-subtitle").textContent = "Все стразы этого цвета в схеме обновятся автоматически";
+      document.getElementById("dmc-search-input").value = "";
+      renderDmcCatalogGrid("");
+      document.getElementById("dmc-picker-modal").classList.remove("hidden");
+      document.getElementById("dmc-picker-modal").classList.add("flex");
+    }
+
+    function closeDmcModal() {
+      document.getElementById("dmc-picker-modal").classList.add("hidden");
+      document.getElementById("dmc-picker-modal").classList.remove("flex");
+    }
+
+    function renderDmcCatalogGrid(query) {
+      const q = query.trim().toLowerCase();
+      const container = document.getElementById("dmc-catalog-grid");
+      container.innerHTML = "";
+
+      const filtered = DMC_CATALOG.filter(c =>
+        c.code.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)
+      );
+
+      filtered.forEach(dmc => {
+        const btn = document.createElement("button");
+        btn.className = "flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/40 text-left transition-all cursor-pointer";
+        btn.innerHTML = `
+          <span class="w-8 h-8 rounded-lg border border-slate-300 shrink-0 shadow-2xs" style="background-color: ${dmc.hex}"></span>
+          <div class="min-w-0">
+            <div class="text-xs font-bold font-mono-code text-slate-800">DMC ${dmc.code}</div>
+            <div class="text-[11px] text-slate-500 truncate">${dmc.name}</div>
+          </div>
+        `;
+        btn.onclick = () => selectDmcFromCatalog(dmc);
+        container.appendChild(btn);
+      });
+    }
+
+    function selectDmcFromCatalog(dmc) {
+      if (state.dmcModalMode === "add") {
+        const existingIdx = state.palette.findIndex(p => p.dmc.code === dmc.code);
+        if (existingIdx !== -1) {
+          state.activePaletteIndex = existingIdx;
+          showToast(`Цвет DMC ${dmc.code} уже есть в палитре — выбран активным`);
+        } else {
+          const usedSymbols = new Set(state.palette.map(p => p.symbol));
+          const freeSymbol = SYMBOLS.find(s => !usedSymbols.has(s)) || "✦";
+          state.palette.push({ dmc, symbol: freeSymbol });
+          state.activePaletteIndex = state.palette.length - 1;
+          showToast(`Добавлен цвет DMC ${dmc.code} (${dmc.name})`, "success");
+        }
+      } else if (state.dmcModalMode === "swap" && state.swapTargetPaletteIdx !== null) {
+        pushUndoSnapshot();
+        state.palette[state.swapTargetPaletteIdx].dmc = dmc;
+        showToast(`Оттенок заменён на DMC ${dmc.code} (${dmc.name})`, "success");
+      }
+
+      closeDmcModal();
+      updateActiveColorUI();
+      updateDmcLegendUI();
+      renderCanvas();
+    }
+
+    // Export Shopping List to Clipboard & CSV
+    function copyDmcListToClipboard() {
+      const counts = computeColorCounts();
+      const lines = [
+        `СПИСОК СТРАЗ DMC — Формат ${state.paperFormat} (${state.cols}x${state.rows} страз, ${state.drillShape === "square" ? "квадратные" : "круглые"})`,
+        `-------------------------------------------------------------`
+      ];
+      state.palette.forEach((p, idx) => {
+        const cnt = counts[idx];
+        if (cnt > 0) {
+          const bags = Math.ceil((cnt * 1.15) / 200);
+          lines.push(`[${p.symbol}] DMC ${p.dmc.code.padEnd(5)} | ${p.dmc.name.padEnd(28)} | ${cnt} шт. (${bags} пак. по 200 шт.)`);
+        }
+      });
+
+      const ta = document.createElement("textarea");
+      ta.value = lines.join("\n");
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast("Список страз DMC скопирован в буфер обмена!", "success");
+    }
+
+    function downloadDmcCsv() {
+      const counts = computeColorCounts();
+      const rows = [["Символ", "Код DMC", "Название цвета", "HEX", "Количество страз (шт)", "Пакетиков по 200 шт (+15% запас)"]];
+      state.palette.forEach((p, idx) => {
+        const cnt = counts[idx];
+        if (cnt > 0) {
+          const bags = Math.ceil((cnt * 1.15) / 200);
+          rows.push([p.symbol, p.dmc.code, `"${p.dmc.name}"`, p.dmc.hex, cnt, bags]);
+        }
+      });
+
+      const csvContent = "\uFEFF" + rows.map(r => r.join(";")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `DMC_Список_${state.paperFormat}_${state.cols}x${state.rows}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Файл CSV со списком DMC скачан", "success");
+    }
+
+    // =========================================================================
+    // 10. PRINTABLE INSTRUCTION & A4 TILED CHART GENERATOR
+    // =========================================================================
+    function buildInstructionHtml() {
+      const counts = computeColorCounts();
+      const fmt = PAPER_FORMATS[state.paperFormat];
+      const physW = state.orientation === "portrait" ? fmt.w : fmt.h;
+      const physH = state.orientation === "portrait" ? fmt.h : fmt.w;
+      const drillLabel = state.drillShape === "square" ? "Квадратные (2.5 × 2.5 мм)" : "Круглые (2.8 × 2.8 мм)";
+
+      let totalDrills = 0;
+      let totalBags = 0;
+      const usedPalette = state.palette
+        .map((p, idx) => ({ ...p, count: counts[idx] }))
+        .filter(p => p.count > 0)
+        .sort((a, b) => b.count - a.count);
+
+      usedPalette.forEach(p => {
+        totalDrills += p.count;
+        totalBags += Math.ceil((p.count * 1.15) / 200);
+      });
+
+      // Generate Preview Miniature Image
+      const miniCanvas = document.createElement("canvas");
+      miniCanvas.width = state.cols * 4;
+      miniCanvas.height = state.rows * 4;
+      const mCtx = miniCanvas.getContext("2d");
+      for (let r = 0; r < state.rows; r++) {
+        for (let c = 0; c < state.cols; c++) {
+          const item = state.palette[state.grid[r * state.cols + c]];
+          mCtx.fillStyle = item.dmc.hex;
+          mCtx.fillRect(c * 4, r * 4, 4, 4);
+        }
+      }
+      const previewDataUrl = miniCanvas.toDataURL();
+
+      // Tile the symbol grid into readable A4 sheets (e.g., 55 cols x 75 rows per printed A4 sheet)
+      const tileCols = 55;
+      const tileRows = 75;
+      const numTilesX = Math.ceil(state.cols / tileCols);
+      const numTilesY = Math.ceil(state.rows / tileRows);
+      const totalSheets = numTilesX * numTilesY;
+
+      let tiledPagesHtml = "";
+      let sheetNum = 1;
+
+      for (let ty = 0; ty < numTilesY; ty++) {
+        for (let tx = 0; tx < numTilesX; tx++) {
+          const cStart = tx * tileCols;
+          const rStart = ty * tileRows;
+          const cEnd = Math.min(state.cols, cStart + tileCols);
+          const rEnd = Math.min(state.rows, rStart + tileRows);
+
+          const tileDataUrl = renderTileCanvasDataUrl(cStart, rStart, cEnd, rEnd);
+
+          tiledPagesHtml += `
+            <div class="bg-white rounded-xl shadow-md border border-slate-300 p-6 max-w-4xl mx-auto print-page-break">
+              <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Рабочая схема • Лист ${sheetNum} из ${totalSheets}</span>
+                  <h4 class="text-sm font-bold text-slate-900">Сектор: столбцы ${cStart + 1}–${cEnd}, строки ${rStart + 1}–${rEnd}</h4>
+                </div>
+                <div class="text-right text-[11px] text-slate-500 font-mono-code">
+                  Формат ${state.paperFormat} (${state.cols}×${state.rows})
+                </div>
+              </div>
+              <div class="flex justify-center">
+                <img src="${tileDataUrl}" alt="Лист схемы ${sheetNum}" class="max-w-full max-h-[820px] object-contain border border-slate-300" />
+              </div>
+            </div>
+          `;
+          sheetNum++;
+        }
+      }
+
+      return `
+        <!-- PAGE 1: STEP-BY-STEP RUSSIAN GUIDE & PROJECT SPECS -->
+        <div class="bg-white rounded-xl shadow-md border border-slate-300 p-8 max-w-4xl mx-auto print-page-break space-y-6">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b-2 border-indigo-600 pb-4 gap-4">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-widest text-indigo-600">Паспорт проекта • Алмазная Мозаика</div>
+              <h2 class="text-2xl font-bold text-slate-900 mt-1">Инструкция по выкладке и ключ цветов DMC</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Файл: ${state.fileName}</p>
+            </div>
+            <img src="${previewDataUrl}" alt="Миниатюра" class="w-24 h-24 object-contain rounded-lg border border-slate-300 shadow-xs bg-slate-50" />
+          </div>
+
+          <!-- Project Summary Specs -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <div>
+              <div class="text-[11px] text-slate-500">Формат холста</div>
+              <div class="text-sm font-bold text-slate-900">${state.paperFormat} (${physW}×${physH} мм)</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-500">Тип страз</div>
+              <div class="text-sm font-bold text-slate-900">${drillLabel}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-500">Размер сетки</div>
+              <div class="text-sm font-bold font-mono-code text-indigo-700">${state.cols} × ${state.rows} страз</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-500">Общий расход</div>
+              <div class="text-sm font-bold font-mono-code text-emerald-700">${totalDrills.toLocaleString("ru-RU")} шт. (${totalBags} пак.)</div>
+            </div>
+          </div>
+
+          <!-- Step-by-step Assembly Instructions in Russian -->
+          <div class="space-y-3">
+            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center font-bold">?</span>
+              Пошаговая инструкция по сборке алмазной мозаики
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-700 leading-relaxed">
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                <div class="font-bold text-slate-900 mb-1">1. Подготовка рабочего места и холста</div>
+                <p>Разложите распечатанную схему на ровной твёрдой поверхности. Если вы используете клеевую основу с прозрачной плёнкой, <strong>не снимайте защитную плёнку сразу со всей картины</strong> — отгибайте её небольшими участками (5×5 или 10×10 см), чтобы клеевой слой не пересыхал и не пылился.</p>
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                <div class="font-bold text-slate-900 mb-1">2. Подготовка страз и стилуса</div>
+                <p>Выберите символ на рабочем участке, найдите соответствующий код <strong>DMC</strong> в таблице ниже и насыпьте немного страз в рифлёный лоток. Слегка встряхните лоток, чтобы кристаллы перевернулись гранями вверх. Наберите немного сухого воска (галтели) в наконечник стилуса.</p>
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                <div class="font-bold text-slate-900 mb-1">3. Техника выкладки «шахматкой»</div>
+                <p>Для идеальной ровности рядов (особенно для квадратных страз 2.5×2.5 мм) рекомендуется выкладывать стразы в шахматном порядке, а затем заполнять промежутки — при установке недостающих страз раздаётся характерный лёгкий щелчок, выравнивающий весь ряд.</p>
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                <div class="font-bold text-slate-900 mb-1">4. Завершение и фиксация работы</div>
+                <p>По окончании выкладки накройте готовую мозаику защитной плёнкой или листом бумаги и аккуратно прокатайте скалкой либо прижмите стопкой книг на несколько часов для надёжной фиксации каждого кристалла.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- DMC Key Table -->
+          <div>
+            <h3 class="text-base font-bold text-slate-900 mb-2.5">Ключ схемы и ведомость материалов DMC (${usedPalette.length} цветов)</h3>
+            <div class="overflow-hidden border border-slate-300 rounded-xl">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
+                  <tr>
+                    <th class="py-2 px-3 border-r border-slate-200 w-14 text-center">Символ</th>
+                    <th class="py-2 px-3 border-r border-slate-200 w-24">Код DMC</th>
+                    <th class="py-2 px-3 border-r border-slate-200">Наименование оттенка</th>
+                    <th class="py-2 px-3 border-r border-slate-200 text-right w-24">Кол-во (шт.)</th>
+                    <th class="py-2 px-3 text-right w-28">Пакетов (+15%)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${usedPalette.map(p => {
+                    const bags = Math.ceil((p.count * 1.15) / 200);
+                    return `
+                      <tr>
+                        <td class="py-1.5 px-3 border-r border-slate-200 text-center">
+                          <span class="inline-flex items-center justify-center w-6 h-6 rounded font-mono-code font-bold border border-slate-400"
+                                style="background-color: ${p.dmc.hex}; color: ${p.dmc.isDark ? "#fff" : "#000"}">
+                            ${p.symbol}
+                          </span>
+                        </td>
+                        <td class="py-1.5 px-3 border-r border-slate-200 font-mono-code font-bold">${p.dmc.code}</td>
+                        <td class="py-1.5 px-3 border-r border-slate-200">${p.dmc.name}</td>
+                        <td class="py-1.5 px-3 border-r border-slate-200 text-right font-mono-code">${p.count.toLocaleString("ru-RU")}</td>
+                        <td class="py-1.5 px-3 text-right font-mono-code font-bold">${bags}</td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBSEQUENT PAGES: TILED A4 PRINTABLE CHARTS -->
+        ${tiledPagesHtml}
+      `;
+    }
+
+    function renderTileCanvasDataUrl(cStart, rStart, cEnd, rEnd) {
+      const cell = 24;
+      const margin = 32;
+      const w = (cEnd - cStart) * cell + margin;
+      const h = (rEnd - rStart) * cell + margin;
+
+      const tCanvas = document.createElement("canvas");
+      tCanvas.width = w;
+      tCanvas.height = h;
+      const tCtx = tCanvas.getContext("2d");
+
+      tCtx.fillStyle = "#ffffff";
+      tCtx.fillRect(0, 0, w, h);
+
+      // Coordinate headers
+      tCtx.fillStyle = "#475569";
+      tCtx.font = "bold 10px 'JetBrains Mono', monospace";
+      tCtx.textAlign = "center";
+      tCtx.textBaseline = "middle";
+
+      for (let c = cStart; c < cEnd; c++) {
+        if ((c + 1) % 5 === 0 || c === cStart) {
+          tCtx.fillText(String(c + 1), margin + (c - cStart) * cell + cell / 2, margin / 2);
+        }
+      }
+      for (let r = rStart; r < rEnd; r++) {
+        if ((r + 1) % 5 === 0 || r === rStart) {
+          tCtx.fillText(String(r + 1), margin / 2, margin + (r - rStart) * cell + cell / 2);
+        }
+      }
+
+      // Draw cells with light tint + high-contrast symbol
+      tCtx.font = "bold 13px 'JetBrains Mono', monospace";
+      for (let r = rStart; r < rEnd; r++) {
+        for (let c = cStart; c < cEnd; c++) {
+          const x = margin + (c - cStart) * cell;
+          const y = margin + (r - rStart) * cell;
+          const item = state.palette[state.grid[r * state.cols + c]];
+
+          tCtx.fillStyle = item.dmc.hex;
+          tCtx.fillRect(x, y, cell, cell);
+
+          tCtx.strokeStyle = "rgba(15, 23, 42, 0.3)";
+          tCtx.lineWidth = 0.8;
+          tCtx.strokeRect(x, y, cell, cell);
+
+          tCtx.fillStyle = item.dmc.isDark ? "#ffffff" : "#000000";
+          tCtx.fillText(item.symbol, x + cell / 2, y + cell / 2 + 0.5);
+        }
+      }
+
+      // Bold 10-cell ruler lines
+      tCtx.strokeStyle = "#1e1b4b";
+      tCtx.lineWidth = 1.8;
+      for (let c = cStart; c <= cEnd; c++) {
+        if (c % 10 === 0) {
+          const x = margin + (c - cStart) * cell;
+          tCtx.beginPath();
+          tCtx.moveTo(x, margin);
+          tCtx.lineTo(x, h);
+          tCtx.stroke();
+        }
+      }
+      for (let r = rStart; r <= rEnd; r++) {
+        if (r % 10 === 0) {
+          const y = margin + (r - rStart) * cell;
+          tCtx.beginPath();
+          tCtx.moveTo(margin, y);
+          tCtx.lineTo(w, y);
+          tCtx.stroke();
+        }
+      }
+
+      return tCanvas.toDataURL("image/png");
+    }
+
+    function openInstructionModal() {
+      const html = buildInstructionHtml();
+      document.getElementById("instruction-preview-body").innerHTML = html;
+      document.getElementById("print-container").innerHTML = html;
+      document.getElementById("instruction-modal").classList.remove("hidden");
+      document.getElementById("instruction-modal").classList.add("flex");
+    }
+
+    function closeInstructionModal() {
+      document.getElementById("instruction-modal").classList.add("hidden");
+      document.getElementById("instruction-modal").classList.remove("flex");
+    }
+
+    function printInstructionSheet() {
+      window.print();
+    }
+
+    function downloadHighResSchemePng() {
+      const fullUrl = renderTileCanvasDataUrl(0, 0, state.cols, state.rows);
+      const a = document.createElement("a");
+      a.href = fullUrl;
+      a.download = `Схема_Алмазная_Мозаика_${state.paperFormat}_${state.cols}x${state.rows}.png`;
+      a.click();
+      showToast("Полная символьная схема в высоком разрешении скачана!", "success");
+    }
+
+    // =========================================================================
+    // 11. UI CONTROL SETTERS & EVENT BINDINGS
+    // =========================================================================
+    function setFitMode(mode) {
+      state.fitMode = mode;
+      document.getElementById("fit-cover").className = mode === "cover"
+        ? "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer"
+        : "py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
+      document.getElementById("fit-contain").className = mode === "contain"
+        ? "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer"
+        : "py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
+      regeneratePattern(true);
+    }
+
+    function setPaperFormat(fmt) {
+      state.paperFormat = fmt;
+      document.querySelectorAll(".fmt-btn").forEach(btn => {
+        const active = btn.dataset.format === fmt;
+        btn.className = active
+          ? "fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600"
+          : "fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300";
+        btn.querySelector("div:first-child").className = active ? "text-xs font-bold text-indigo-700" : "text-xs font-bold text-slate-800";
+        btn.querySelector("div:last-child").className = active ? "text-[10px] text-indigo-500" : "text-[10px] text-slate-400";
+      });
+      regeneratePattern(true);
+    }
+
+    function setOrientation(orient) {
+      state.orientation = orient;
+      document.getElementById("orient-portrait").className = orient === "portrait"
+        ? "py-1.5 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+        : "py-1.5 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer";
+      document.getElementById("orient-landscape").className = orient === "landscape"
+        ? "py-1.5 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+        : "py-1.5 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer";
+      regeneratePattern(true);
+    }
+
+    function setDrillShape(shape) {
+      state.drillShape = shape;
+      document.getElementById("drill-square").className = shape === "square"
+        ? "py-2 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-left cursor-pointer"
+        : "py-2 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-left cursor-pointer";
+      document.getElementById("drill-round").className = shape === "round"
+        ? "py-2 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-left cursor-pointer"
+        : "py-2 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-left cursor-pointer";
+      regeneratePattern(true);
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      document.querySelectorAll(".view-mode-btn").forEach(btn => {
+        btn.className = "view-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-600 hover:text-slate-900 cursor-pointer";
+      });
+      const activeBtn = document.getElementById(`view-${mode}`);
+      if (activeBtn) {
+        activeBtn.className = "view-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all bg-white text-indigo-700 shadow-xs cursor-pointer";
+      }
+      renderCanvas();
+    }
+
+    function setTool(tool) {
+      state.tool = tool;
+      document.querySelectorAll(".tool-btn").forEach(btn => {
+        btn.className = "tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all cursor-pointer";
+      });
+      const active = document.getElementById(`tool-${tool}`);
+      if (active) {
+        active.className = "tool-btn p-2 rounded-xl bg-indigo-600 text-white transition-all cursor-pointer";
+      }
+      canvasWrapper.style.cursor = tool === "pan" ? "grab" : "crosshair";
+    }
+
+    function setBrushSize(size) {
+      state.brushSize = size;
+      document.querySelectorAll(".bsize-btn").forEach(btn => {
+        btn.className = "bsize-btn w-6 h-6 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer";
+      });
+      document.getElementById(`bsize-${size}`).className = "bsize-btn w-6 h-6 rounded-lg text-[11px] font-bold bg-slate-800 text-white cursor-pointer";
+    }
+
+    function setMobileTab(tab) {
+      const left = document.getElementById("left-sidebar");
+      const center = document.getElementById("center-workspace");
+      const right = document.getElementById("right-sidebar");
+
+      ["settings", "canvas", "palette"].forEach(t => {
+        const b = document.getElementById(`mob-tab-${t}`);
+        b.className = t === tab
+          ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700"
+          : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600";
+      });
+
+      left.classList.add("hidden");
+      center.classList.add("hidden");
+      right.classList.add("hidden");
+
+      if (tab === "settings") left.classList.remove("hidden");
+      if (tab === "canvas") {
+        center.classList.remove("hidden");
+        resizeCanvas();
+        fitCanvasToScreen();
+      }
+      if (tab === "palette") {
+        right.classList.remove("hidden");
+        right.classList.add("flex");
+      }
+    }
+
+    // Sliders & Inputs Listeners
+    document.getElementById("file-input").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) handleImageFile(e.target.files[0]);
+    });
+
+    const dropZone = document.getElementById("drop-zone");
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("border-indigo-500", "bg-indigo-50");
+    });
+    dropZone.addEventListener("dragleave", () => {
+      dropZone.classList.remove("border-indigo-500", "bg-indigo-50");
+    });
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("border-indigo-500", "bg-indigo-50");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleImageFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    document.getElementById("detail-slider").addEventListener("input", (e) => {
+      state.detailScale = Number(e.target.value);
+      document.getElementById("detail-val-label").textContent = `${state.detailScale}%`;
+    });
+    document.getElementById("detail-slider").addEventListener("change", () => regeneratePattern(true));
+
+    document.getElementById("colors-slider").addEventListener("input", (e) => {
+      state.maxColors = Number(e.target.value);
+      document.getElementById("colors-val-label").textContent = `${state.maxColors} цветов`;
+    });
+    document.getElementById("colors-slider").addEventListener("change", () => regeneratePattern(false));
+
+    document.getElementById("brightness-slider").addEventListener("input", (e) => {
+      state.brightness = Number(e.target.value);
+      document.getElementById("brightness-label").textContent = state.brightness;
+    });
+    document.getElementById("brightness-slider").addEventListener("change", () => regeneratePattern(false));
+
+    document.getElementById("contrast-slider").addEventListener("input", (e) => {
+      state.contrast = Number(e.target.value);
+      document.getElementById("contrast-label").textContent = state.contrast;
+    });
+    document.getElementById("contrast-slider").addEventListener("change", () => regeneratePattern(false));
+
+    document.getElementById("dither-toggle").addEventListener("change", (e) => {
+      state.dithering = e.target.checked;
+      regeneratePattern(false);
+    });
+
+    document.getElementById("dmc-search-input").addEventListener("input", (e) => {
+      renderDmcCatalogGrid(e.target.value);
+    });
+
+    window.addEventListener("resize", () => {
+      if (window.innerWidth >= 1024) {
+        document.getElementById("left-sidebar").classList.remove("hidden");
+        document.getElementById("center-workspace").classList.remove("hidden");
+        document.getElementById("right-sidebar").classList.remove("hidden");
+        document.getElementById("right-sidebar").classList.add("flex");
+      }
+      resizeCanvas();
+    });
+
+    // =========================================================================
+    // 12. INITIALIZATION
+    // =========================================================================
+    window.onload = () => {
+      lucide.createIcons();
+      resizeCanvas();
+      loadSampleArtwork();
+    };
+  </script>
+</body>
+</html>

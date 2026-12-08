@@ -1,0 +1,1994 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#06121E">
+    <title>3D Мини-Гольф: Эстакады и Аномалии</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #06121E;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif;
+            color: #F8FAFC;
+        }
+        #glCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            cursor: crosshair;
+        }
+        #hudCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="glCanvas"></canvas>
+    <canvas id="hudCanvas"></canvas>
+
+    <script>
+        /**
+         * 3D МИНИ-ГОЛЬФ: ЭСТАКАДЫ И АНОМАЛИИ (ВЕРСИЯ 2.0 — ПРОТЯЖЁННЫЕ ТРАССЫ)
+         *  - Вместо единого прямоугольного поля — длинные многосекционные трассы над водой/ущельем!
+         *  - Эстакады, пандусы, узкие мосты, карнизы и многоуровневые развилки (проезд НАД и ПОД мостом)
+         *  - Баффы на трассе:
+         *      * Шевронные ускорители (Турбо-дорожки)
+         *      * Двойные вращающиеся телепорты с энергетическим лучом
+         *      * Кристаллические батут-бамперы (придают мощный отскок и импульс)
+         *      * Грави-магнит у лунки
+         *  - Процедурные PBR-текстуры (стриженый газон, древесина с годовыми кольцами, каменная кладка, вода)
+         */
+        (() => {
+            // =========================================================
+            // 1. THREE.JS & CANVAS SETUP
+            // =========================================================
+            const glCanvas = document.getElementById('glCanvas');
+            const hudCanvas = document.getElementById('hudCanvas');
+            const hud = hudCanvas.getContext('2d');
+
+            let W = window.innerWidth;
+            let H = window.innerHeight;
+            let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            const renderer = new THREE.WebGLRenderer({
+                canvas: glCanvas,
+                antialias: true,
+                powerPreference: 'high-performance'
+            });
+            renderer.setPixelRatio(dpr);
+            renderer.setSize(W, H);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.12;
+
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(45, W / H, 0.5, 340);
+
+            function resize() {
+                W = window.innerWidth;
+                H = window.innerHeight;
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+                renderer.setPixelRatio(dpr);
+                renderer.setSize(W, H);
+                camera.aspect = W / H;
+                camera.updateProjectionMatrix();
+
+                hudCanvas.width = Math.floor(W * dpr);
+                hudCanvas.height = Math.floor(H * dpr);
+                hud.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            // =========================================================
+            // 2. PROCEDURAL PBR TEXTURES (TURF, WOOD, STONE, WATER)
+            // =========================================================
+            function createTurfTexture(colA, colB) {
+                const c = document.createElement('canvas');
+                c.width = 256;
+                c.height = 256;
+                const g = c.getContext('2d');
+
+                g.fillStyle = colA;
+                g.fillRect(0, 0, 256, 256);
+                g.fillStyle = colB;
+                g.fillRect(0, 0, 128, 128);
+                g.fillRect(128, 128, 128, 128);
+
+                // Subtle grass blades grain
+                for (let i = 0; i < 1600; i++) {
+                    const x = Math.random() * 256;
+                    const y = Math.random() * 256;
+                    g.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.065)';
+                    g.fillRect(x, y, 2, 4);
+                }
+
+                const tex = new THREE.CanvasTexture(c);
+                tex.wrapS = THREE.RepeatWrapping;
+                tex.wrapT = THREE.RepeatWrapping;
+                tex.repeat.set(3, 3);
+                return tex;
+            }
+
+            function createWoodTexture(baseHex, grainHex) {
+                const c = document.createElement('canvas');
+                c.width = 128;
+                c.height = 128;
+                const g = c.getContext('2d');
+                g.fillStyle = baseHex;
+                g.fillRect(0, 0, 128, 128);
+                g.fillStyle = grainHex;
+                for (let y = 0; y < 128; y += 8) {
+                    g.fillRect(0, y, 128, 2);
+                }
+                const tex = new THREE.CanvasTexture(c);
+                tex.wrapS = THREE.RepeatWrapping;
+                tex.wrapT = THREE.RepeatWrapping;
+                return tex;
+            }
+
+            function createBoostTexture() {
+                const c = document.createElement('canvas');
+                c.width = 128;
+                c.height = 128;
+                const g = c.getContext('2d');
+                g.fillStyle = '#0F172A';
+                g.fillRect(0, 0, 128, 128);
+
+                // Glowing neon chevrons pointing +X
+                g.strokeStyle = '#38BDF8';
+                g.lineWidth = 12;
+                g.lineCap = 'round';
+                g.lineJoin = 'round';
+                for (let x = -32; x <= 128; x += 44) {
+                    g.beginPath();
+                    g.moveTo(x, 22);
+                    g.lineTo(x + 28, 64);
+                    g.lineTo(x, 106);
+                    g.stroke();
+                }
+                const tex = new THREE.CanvasTexture(c);
+                tex.wrapS = THREE.RepeatWrapping;
+                tex.wrapT = THREE.RepeatWrapping;
+                return tex;
+            }
+
+            const boostChevronTex = createBoostTexture();
+
+            // =========================================================
+            // 3. PROCEDURAL 3D GOLF AUDIO (WEB AUDIO API)
+            // =========================================================
+            const sfx = {
+                ctx: null,
+                muted: false,
+                init() {
+                    if (!this.ctx) {
+                        const AC = window.AudioContext || window.webkitAudioContext;
+                        if (AC) this.ctx = new AC();
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(() => {});
+                    }
+                },
+                toggle() {
+                    this.muted = !this.muted;
+                },
+                tone(freq, dur, vol = 0.1, type = 'triangle', slide = null, delay = 0) {
+                    if (this.muted || !this.ctx) return;
+                    try {
+                        const t0 = this.ctx.currentTime + delay;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = type;
+                        osc.frequency.setValueAtTime(freq, t0);
+                        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
+                        gain.gain.setValueAtTime(vol, t0);
+                        gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(t0);
+                        osc.stop(t0 + dur + 0.01);
+                    } catch (e) {}
+                },
+                putt(ratio) {
+                    const f = 260 + ratio * 240;
+                    this.tone(f, 0.11, 0.14, 'triangle', f * 1.45);
+                },
+                dash() {
+                    this.tone(480, 0.16, 0.12, 'sine', 960);
+                },
+                bounce(speed) {
+                    const f = Math.min(680, Math.max(170, 165 + speed * 8));
+                    this.tone(f, 0.06, Math.min(0.11, speed / 180), 'triangle', f * 0.72);
+                },
+                crystal() {
+                    this.tone(620, 0.14, 0.12, 'sine', 1240);
+                },
+                boost() {
+                    this.tone(360, 0.16, 0.09, 'sine', 780);
+                },
+                portal() {
+                    this.tone(540, 0.14, 0.11, 'sine', 1120, 0);
+                    this.tone(920, 0.15, 0.09, 'triangle', 460, 0.06);
+                },
+                splash() {
+                    this.tone(240, 0.30, 0.14, 'sine', 75);
+                },
+                hole() {
+                    this.tone(180, 0.08, 0.12, 'triangle', 120, 0);
+                    [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+                        this.tone(n, 0.22, 0.11, 'triangle', null, 0.08 + i * 0.07);
+                    });
+                },
+                click() {
+                    this.tone(720, 0.045, 0.07, 'sine');
+                }
+            };
+
+            // =========================================================
+            // 4. GOLF ENVIRONMENTS & DYNAMIC RULES
+            // =========================================================
+            const GOLF_THEMES = [
+                {
+                    id: 'emerald_lagoon',
+                    name: 'ИЗУМРУДНАЯ ЛАГУНА',
+                    sky: '#0B253A',
+                    water: '#0284C7',
+                    waterDeep: '#0369A1',
+                    turfA: '#2E8B57',
+                    turfB: '#257347',
+                    deckA: '#38A169',
+                    deckB: '#2F855A',
+                    wood: '#8B5A2B',
+                    woodDark: '#5C3A21',
+                    stone: '#64748B',
+                    sand: '#F3D08A',
+                    accent: '#38BDF8',
+                    sunColor: 0xfffbeb
+                },
+                {
+                    id: 'alpine_fjord',
+                    name: 'АЛЬПИЙСКИЙ ФЬОРД',
+                    sky: '#0F1E36',
+                    water: '#0369A1',
+                    waterDeep: '#075985',
+                    turfA: '#3CA352',
+                    turfB: '#2E8540',
+                    deckA: '#48BB78',
+                    deckB: '#38A169',
+                    wood: '#7C4A21',
+                    woodDark: '#4A2C11',
+                    stone: '#475569',
+                    sand: '#FDE68A',
+                    accent: '#4ADE80',
+                    sunColor: 0xfef3c7
+                },
+                {
+                    id: 'sunset_archipelago',
+                    name: 'ЗАКАТНЫЙ АРХИПЕЛАГ',
+                    sky: '#281529',
+                    water: '#1D4ED8',
+                    waterDeep: '#1E3A8A',
+                    turfA: '#2A9D8F',
+                    turfB: '#217D72',
+                    deckA: '#38B2AC',
+                    deckB: '#2C7A7B',
+                    wood: '#9A3412',
+                    woodDark: '#6C220A',
+                    stone: '#57534E',
+                    sand: '#FCD34D',
+                    accent: '#F472B6',
+                    sunColor: 0xfde68a
+                }
+            ];
+
+            const FIELD_RULES = [
+                {
+                    id: 'standard_turf',
+                    title: 'Идеальный газон',
+                    desc: 'Классическое качение по треку и эстакадам',
+                    friction: 0.985,
+                    windX: 0,
+                    windZ: 0,
+                    restitution: 0.78
+                },
+                {
+                    id: 'morning_dew',
+                    title: 'Быстрый грин',
+                    desc: 'Низкое трение — мяч далеко летит по мостам!',
+                    friction: 0.993,
+                    windX: 0,
+                    windZ: 0,
+                    restitution: 0.82
+                },
+                {
+                    id: 'cross_breeze',
+                    title: 'Морской бриз',
+                    desc: 'Боковой ветер плавно сносит мяч на эстакадах',
+                    friction: 0.986,
+                    windX: 0,
+                    windZ: 5.5,
+                    restitution: 0.78
+                },
+                {
+                    id: 'elastic_rails',
+                    title: 'Упругие отбойники',
+                    desc: 'Сильный отскок от всех бортов трассы (94%)',
+                    friction: 0.986,
+                    windX: 0,
+                    windZ: 0,
+                    restitution: 0.94
+                }
+            ];
+
+            const STROKE_RULES = [
+                {
+                    id: 'classic_putt',
+                    title: 'Классический патт',
+                    desc: 'Оттяните мяч назад как рогатку и отпустите',
+                    airDash: false,
+                    directAim: false,
+                    magnetHole: false
+                },
+                {
+                    id: 'second_impulse',
+                    title: 'Турбо-импульс в полёте',
+                    desc: 'Нажмите во время движения мяча для рывка!',
+                    airDash: true,
+                    directAim: false,
+                    magnetHole: false
+                },
+                {
+                    id: 'magnet_cup',
+                    title: 'Грави-лунка',
+                    desc: 'Лунка притягивает мяч в радиусе грина',
+                    airDash: false,
+                    directAim: false,
+                    magnetHole: true
+                },
+                {
+                    id: 'direct_vector',
+                    title: 'Прямой прицел',
+                    desc: 'Тяните указатель ВПЕРЁД в сторону удара',
+                    airDash: false,
+                    directAim: true,
+                    magnetHole: false
+                }
+            ];
+
+            // =========================================================
+            // 5. GAME STATE & LONG MULTI-LEVEL TRACK DATA
+            // =========================================================
+            const STORAGE_KEY = 'golf_3d_tracks_v2';
+            let savedStats = { levelNum: 1, totalStrokes: 0, holesCleared: 0 };
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const p = JSON.parse(raw);
+                    if (p && typeof p.levelNum === 'number') savedStats = p;
+                }
+            } catch (e) {}
+
+            function saveProgress() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(savedStats));
+                } catch (e) {}
+            }
+
+            const DECK_Y = 3.2;     // Высота эстакады над нижним уровнем
+            const BALL_R = 0.58;
+
+            const state = {
+                levelNum: savedStats.levelNum || 1,
+                totalStrokes: savedStats.totalStrokes || 0,
+                holesCleared: savedStats.holesCleared || 0,
+                strokesThisHole: 0,
+                par: 4,
+
+                theme: GOLF_THEMES[0],
+                fieldRule: FIELD_RULES[0],
+                strokeRule: STROKE_RULES[0],
+
+                ball: {
+                    x: -36,
+                    y: BALL_R,
+                    z: 0,
+                    vx: 0,
+                    vz: 0,
+                    onUpperDeck: false,
+                    safeX: -36,
+                    safeZ: 0,
+                    safeUpper: false,
+                    atRest: true,
+                    restTimer: 0,
+                    dashUsed: false,
+                    portalCooldown: 0
+                },
+
+                hole: {
+                    x: 38,
+                    z: 0,
+                    y: 0,
+                    onUpperDeck: false,
+                    r: 1.08
+                },
+
+                // Track Pieces (Track-based course over water/chasm, NOT a single flat box!)
+                // Ground fairway sections at Y = 0: { x, z, w, d, railL, railR, railT, railB }
+                groundSections: [],
+                // Elevated overpass sections at Y = DECK_Y: { x, z, w, d, railL, railR, railT, railB }
+                decks: [],
+                // Sloped 3D ramps connecting Y = 0 and Y = DECK_Y: { x, z, w, d, dir: 'east'|'west'|'north'|'south' }
+                ramps: [],
+                // Solid walls computed from section rails
+                groundWalls: [],
+                upperWalls: [],
+                // Crystal Bounce Bumpers (high-energy buff bumpers!): { x, z, r, upper, moving?, baseX?, baseZ?, ampX?, ampZ?, spd?, phase? }
+                crystalBumpers: [],
+                // Sand bunkers: { x, z, rx, rz, upper }
+                sandTraps: [],
+                // Speed Boost Pads (buff strips): { x, z, w, d, dirX, dirZ, upper }
+                boostPads: [],
+                // Paired Teleporters: { x, z, r, upper, color, pairIndex }
+                portals: [],
+
+                aiming: false,
+                aimStartScreen: { x: 0, y: 0 },
+                aimCurrScreen: { x: 0, y: 0 },
+
+                cameraOverview: false,
+                camYaw: 0,
+                camDragging: false,
+                camDragLastX: 0,
+                camTarget: new THREE.Vector3(0, 0, 0),
+                camPos: new THREE.Vector3(0, 40, 22),
+
+                levelCleared: false,
+                clearTimer: 0,
+                bannerTimer: 0,
+                particles3D: [],
+                floaters: [],
+                hitboxes: [],
+                clock: 0,
+                lastTs: 0
+            };
+
+            // =========================================================
+            // 6. THREE.JS LIGHTING, WATER OCEAN & BALL MESH
+            // =========================================================
+            const ambientLight = new THREE.HemisphereLight(0xe0f2fe, 0x0f291e, 0.72);
+            scene.add(ambientLight);
+
+            const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
+            sunLight.position.set(28, 56, 30);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 5;
+            sunLight.shadow.camera.far = 180;
+            const dCam = 62;
+            sunLight.shadow.camera.left = -dCam;
+            sunLight.shadow.camera.right = dCam;
+            sunLight.shadow.camera.top = dCam;
+            sunLight.shadow.camera.bottom = -dCam;
+            sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+
+            // Infinite Shimmering Ocean / Lagoon below the elevated track
+            const waterPlaneGeo = new THREE.PlaneGeometry(420, 420, 32, 32);
+            waterPlaneGeo.rotateX(-Math.PI / 2);
+            const waterPlaneMat = new THREE.MeshStandardMaterial({
+                color: 0x0284c7,
+                roughness: 0.22,
+                metalness: 0.35
+            });
+            const waterPlaneMesh = new THREE.Mesh(waterPlaneGeo, waterPlaneMat);
+            waterPlaneMesh.position.y = -2.2;
+            waterPlaneMesh.receiveShadow = true;
+            scene.add(waterPlaneMesh);
+
+            const courseGroup = new THREE.Group();
+            scene.add(courseGroup);
+
+            // Golf Ball with crisp dimpled-look sheen + contact shadow ring
+            const ballGeo = new THREE.SphereGeometry(BALL_R, 28, 28);
+            const ballMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                roughness: 0.22,
+                metalness: 0.08
+            });
+            const ballMesh = new THREE.Mesh(ballGeo, ballMat);
+            ballMesh.castShadow = true;
+            ballMesh.receiveShadow = true;
+            scene.add(ballMesh);
+
+            const shadowDiscGeo = new THREE.CircleGeometry(BALL_R * 1.15, 24);
+            shadowDiscGeo.rotateX(-Math.PI / 2);
+            const shadowDiscMat = new THREE.MeshBasicMaterial({
+                color: 0x000000,
+                transparent: true,
+                opacity: 0.32
+            });
+            const shadowDisc = new THREE.Mesh(shadowDiscGeo, shadowDiscMat);
+            scene.add(shadowDisc);
+
+            // Second-impulse ready halo
+            const haloGeo = new THREE.RingGeometry(BALL_R + 0.22, BALL_R + 0.44, 32);
+            haloGeo.rotateX(-Math.PI / 2);
+            const haloMat = new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.9
+            });
+            const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+            haloMesh.visible = false;
+            scene.add(haloMesh);
+
+            // 3D Dotted Trajectory Preview Spheres
+            const aimDots = [];
+            const dotGeo = new THREE.SphereGeometry(0.22, 10, 10);
+            for (let i = 0; i < 16; i++) {
+                const m = new THREE.MeshBasicMaterial({
+                    color: 0x38bdf8,
+                    transparent: true,
+                    opacity: 1 - i / 17
+                });
+                const s = new THREE.Mesh(dotGeo, m);
+                s.visible = false;
+                scene.add(s);
+                aimDots.push(s);
+            }
+
+            let animatedProps = [];
+
+            // =========================================================
+            // 7. LONG MULTI-SECTION TRACK GENERATOR (OVERPASSES & BUFFS)
+            // =========================================================
+            function randRange(min, max) {
+                return min + Math.random() * (max - min);
+            }
+            function pickRandom(arr) {
+                return arr[Math.floor(Math.random() * arr.length)];
+            }
+
+            function clearCourseGroup() {
+                while (courseGroup.children.length > 0) {
+                    const obj = courseGroup.children[0];
+                    courseGroup.remove(obj);
+                    if (obj.geometry) obj.geometry.dispose();
+                }
+                animatedProps = [];
+            }
+
+            /**
+             * Generates a long, winding, multi-level track suspended over water!
+             * Every track combines:
+             *  - Long straightaways & 90-degree bends
+             *  - Sloped 3D overpass ramps & elevated bridges (where slopes challenge your speed!)
+             *  - Underpasses (passing underneath the bridge on the lower deck)
+             *  - Speed Boost Strips, Paired Teleporters, & Crystal Bounce Bumpers
+             */
+            function generateLevel(lvl) {
+                state.strokesThisHole = 0;
+                state.levelCleared = false;
+                state.clearTimer = 0;
+                state.aiming = false;
+                state.floaters = [];
+
+                for (const p of state.particles3D) {
+                    scene.remove(p.mesh);
+                }
+                state.particles3D = [];
+
+                const prevId = state.theme?.id;
+                state.theme = pickRandom(GOLF_THEMES.filter(t => t.id !== prevId));
+                scene.background = new THREE.Color(state.theme.sky);
+                scene.fog = new THREE.FogExp2(state.theme.sky, 0.0058);
+                waterPlaneMat.color = new THREE.Color(state.theme.water);
+                sunLight.color = new THREE.Color(state.theme.sunColor);
+
+                state.fieldRule = lvl === 1 ? FIELD_RULES[0] : pickRandom(FIELD_RULES);
+                state.strokeRule = pickRandom(STROKE_RULES);
+
+                if (state.fieldRule.id === 'cross_breeze') {
+                    const dir = Math.random() < 0.5 ? -1 : 1;
+                    state.fieldRule = {
+                        ...state.fieldRule,
+                        windZ: dir * 5.8,
+                        desc: dir < 0 ? 'Морской ветер сносит мяч влево' : 'Морской ветер сносит мяч вправо'
+                    };
+                }
+
+                state.groundSections = [];
+                state.decks = [];
+                state.ramps = [];
+                state.groundWalls = [];
+                state.upperWalls = [];
+                state.crystalBumpers = [];
+                state.sandTraps = [];
+                state.boostPads = [];
+                state.portals = [];
+
+                const trackBlueprint = pickRandom([
+                    'sky_highway_serpentine',   // Длинная S-образная трасса с центральной эстакадой и телепортом
+                    'twin_ramp_canyon',         // Каскад из двух длинных эстакад с трамплин-ускорителями
+                    'overpass_clover_cross',    // Перекрёсток в двух уровнях: нижний тоннель под высокой эстакадой
+                    'archipelago_skybridge'     // Цепь островов, соединенных длинными мостами и порталами
+                ]);
+
+                let startX = -42, startZ = 0, startUpper = false;
+                let holeX = 42, holeZ = 0, holeUpper = false;
+                let parEst = 4;
+
+                if (trackBlueprint === 'sky_highway_serpentine') {
+                    // Длинная протяжённая трасса (96 единиц в длину!) с поворотами и высокой эстакадой
+                    parEst = 5;
+                    startX = -44;
+                    startZ = -12;
+                    holeX = 44;
+                    holeZ = 12;
+
+                    // Секция 1: Стартовый пирс (X: -48..-20, Z: -12)
+                    state.groundSections.push({ x: -34, z: -12, w: 28, d: 11, railL: true, railR: false, railT: true, railB: true });
+                    // Поворот на юг (X: -24..-14, Z: -17.5..+14)
+                    state.groundSections.push({ x: -19, z: -1.5, w: 11, d: 32, railL: true, railR: true, railT: true, railB: true });
+                    // Подъезд к пандусу эстакады (X: -14..-4, Z: +9)
+                    state.groundSections.push({ x: -9, z: 9, w: 12, d: 11, railL: false, railR: false, railT: true, railB: true });
+
+                    // ДЛИННЫЙ ПОДЪЁМ НА ЭСТАКАДУ (X: -3..+7, Z: +9)
+                    state.ramps.push({ x: 2, z: 9, w: 10, d: 11, dir: 'east' });
+                    // ВЫСОКАЯ ЭСТАКАДА НАД ВОДОЙ (X: +7..+31, Z: +9)
+                    state.decks.push({ x: 19, z: 9, w: 24, d: 11, railL: false, railR: false, railT: true, railB: true });
+                    // СПУСК С ЭСТАКАДЫ НА ФИНИШНЫЙ ГРИН (X: +31..+40, Z: +9)
+                    state.ramps.push({ x: 35.5, z: 9, w: 9, d: 11, dir: 'west' });
+
+                    // Финишный остров-грин (X: +40..+50, Z: +3..+18)
+                    state.groundSections.push({ x: 45, z: 10.5, w: 11, d: 16, railL: false, railR: true, railT: true, railB: true });
+
+                    // БАФФЫ НА ТРАССЕ:
+                    // 1. Ускоритель перед подъёмом на эстакаду (помогает забраться в гору!)
+                    state.boostPads.push({ x: -9, z: 9, w: 7, d: 4.5, dirX: 1, dirZ: 0, upper: false });
+                    // 2. Парный телепорт: срезка с первого поворота прямо на середину эстакады!
+                    state.portals.push({ x: -19, z: 11, r: 1.5, upper: false, color: '#38BDF8', pairIndex: 1 });
+                    state.portals.push({ x: 18, z: 9, r: 1.5, upper: true, color: '#F472B6', pairIndex: 0 });
+                    // 3. Кристаллический отбойник-батут на повороте и песок на эстакаде
+                    state.crystalBumpers.push({ x: -19, z: -12, r: 1.6, upper: false });
+                    state.sandTraps.push({ x: 25, z: 9, rx: 3.2, rz: 2.6, upper: true });
+
+                } else if (trackBlueprint === 'twin_ramp_canyon') {
+                    // Двойная эстакада: подъём -> мост -> спуск в долину с баффами -> второй подъём на финишный плато-грин!
+                    parEst = 5;
+                    startX = -45;
+                    startZ = 0;
+                    holeX = 44;
+                    holeZ = 0;
+
+                    // Старт (X: -48..-32)
+                    state.groundSections.push({ x: -40, z: 0, w: 16, d: 12, railL: true, railR: false, railT: true, railB: true });
+                    // Пандус 1 вверх (X: -32..-22)
+                    state.ramps.push({ x: -27, z: 0, w: 10, d: 12, dir: 'east' });
+                    // Эстакада 1 (X: -22..-4)
+                    state.decks.push({ x: -13, z: 0, w: 18, d: 12, railL: false, railR: false, railT: true, railB: true });
+                    // Пандус 1 вниз (X: -4..+5)
+                    state.ramps.push({ x: 0.5, z: 0, w: 9, d: 12, dir: 'west' });
+
+                    // Центральная широкая арена с баффами и кристаллом (X: +5..+23)
+                    state.groundSections.push({ x: 14, z: 0, w: 18, d: 18, railL: false, railR: false, railT: true, railB: true });
+
+                    // Пандус 2 на высокий финишный бастион (X: +23..+33)
+                    state.ramps.push({ x: 28, z: 0, w: 10, d: 14, dir: 'east' });
+                    // Высокий финишный плато-грин (X: +33..+49)
+                    state.decks.push({ x: 41, z: 0, w: 16, d: 16, railL: false, railR: true, railT: true, railB: true });
+                    holeUpper = true;
+
+                    // БАФФЫ:
+                    state.boostPads.push({ x: -13, z: 0, w: 8, d: 4.5, dirX: 1, dirZ: 0, upper: true });
+                    state.boostPads.push({ x: 18, z: 0, w: 7, d: 5, dirX: 1, dirZ: 0, upper: false });
+                    state.crystalBumpers.push({
+                        x: 12,
+                        z: 0,
+                        r: 1.8,
+                        upper: false,
+                        moving: true,
+                        baseX: 12,
+                        baseZ: 0,
+                        ampX: 0,
+                        ampZ: 5.5,
+                        spd: 1.8,
+                        phase: 0
+                    });
+                    state.sandTraps.push({ x: 36, z: -4.5, rx: 2.6, rz: 2.2, upper: true });
+                    state.sandTraps.push({ x: 36, z: 4.5, rx: 2.6, rz: 2.2, upper: true });
+
+                } else if (trackBlueprint === 'overpass_clover_cross') {
+                    // Настоящая двухуровневая развязка:
+                    // Сначала едем по нижнему уровню, заезжаем на боковой пандус, пересекаем СВОЙ ЖЕ ПУТЬ СВЕРХУ по эстакаде!
+                    parEst = 5;
+                    startX = -42;
+                    startZ = 0;
+                    holeX = 4;
+                    holeZ = -24;
+
+                    // Нижний длинный проспект (X: -46..+26, Z: 0)
+                    state.groundSections.push({ x: -10, z: 0, w: 72, d: 11, railL: true, railR: true, railT: true, railB: true });
+                    // Поворот на юг в конце нижнего проспекта (X: +15..+26, Z: +5..+24)
+                    state.groundSections.push({ x: 20.5, z: 14.5, w: 11, d: 20, railL: true, railR: true, railT: false, railB: true });
+                    // Поворот на запад к пандусу эстакады (X: -1..+26, Z: +19)
+                    state.groundSections.push({ x: 12.5, z: 19, w: 27, d: 10, railL: false, railR: true, railT: true, railB: true });
+
+                    // Пандус на север (+X -> -Z) на верхнюю эстакаду!
+                    state.ramps.push({ x: 4, z: 14, w: 10, d: 9, dir: 'north' });
+                    // ДЛИННАЯ ЭСТАКАДА НАД НИЖНИМ ПРОСПЕКТОМ (X: +4, Z: -18..+9.5)
+                    state.decks.push({ x: 4, z: -4.25, w: 10, d: 27.5, railL: true, railR: true, railT: false, railB: false });
+                    // Спуск с эстакады на северный финишный пирс
+                    state.ramps.push({ x: 4, z: -21, w: 10, d: 6, dir: 'south' });
+                    state.groundSections.push({ x: 4, z: -26, w: 14, d: 8, railL: true, railR: true, railT: true, railB: false });
+
+                    // БАФФЫ:
+                    state.boostPads.push({ x: -24, z: 0, w: 9, d: 4.5, dirX: 1, dirZ: 0, upper: false });
+                    state.boostPads.push({ x: 4, z: 4, w: 4.5, d: 8, dirX: 0, dirZ: -1, upper: true });
+                    state.crystalBumpers.push({ x: 20.5, z: 0, r: 1.6, upper: false });
+                    state.portals.push({ x: 20.5, z: 19, r: 1.4, upper: false, color: '#38BDF8', pairIndex: 1 });
+                    state.portals.push({ x: 4, z: -9, r: 1.4, upper: true, color: '#F472B6', pairIndex: 0 });
+
+                } else {
+                    // 'archipelago_skybridge': Цепочка островов над лагуной + длинный подвесной мост
+                    parEst = 4;
+                    startX = -42;
+                    startZ = 10;
+                    holeX = 42;
+                    holeZ = -10;
+
+                    // Остров 1 (Старт)
+                    state.groundSections.push({ x: -38, z: 10, w: 16, d: 15, railL: true, railR: false, railT: true, railB: true });
+                    // Пандус на мост
+                    state.ramps.push({ x: -25.5, z: 10, w: 9, d: 11, dir: 'east' });
+                    // Длинный изогнутый (Г-образный) небесный мост над водой!
+                    state.decks.push({ x: -6, z: 10, w: 30, d: 11, railL: false, railR: true, railT: true, railB: false });
+                    state.decks.push({ x: 3.5, z: -2.5, w: 11, d: 24, railL: true, railR: false, railT: true, railB: true });
+                    // Спуск на Остров 2
+                    state.ramps.push({ x: 13.5, z: -10, w: 9, d: 11, dir: 'west' });
+                    // Остров 2 (Финиш)
+                    state.groundSections.push({ x: 32, z: -10, w: 28, d: 16, railL: false, railR: true, railT: true, railB: true });
+
+                    // БАФФЫ:
+                    state.boostPads.push({ x: -12, z: 10, w: 8, d: 4.5, dirX: 1, dirZ: 0, upper: true });
+                    state.crystalBumpers.push({ x: 3.5, z: 10, r: 1.7, upper: true });
+                    state.crystalBumpers.push({ x: 26, z: -10, r: 1.7, upper: false });
+                    state.sandTraps.push({ x: 32, z: -14, rx: 3.5, rz: 2.2, upper: false });
+                }
+
+                // Build perimeter rails around track sections (leaving openings where sections/ramps connect!)
+                buildTrackBoundaryWalls();
+
+                state.ball.x = startX;
+                state.ball.z = startZ;
+                state.ball.onUpperDeck = startUpper;
+                state.ball.y = (startUpper ? DECK_Y : 0) + BALL_R;
+                state.ball.safeX = startX;
+                state.ball.safeZ = startZ;
+                state.ball.safeUpper = startUpper;
+                state.ball.vx = 0;
+                state.ball.vz = 0;
+                state.ball.atRest = true;
+                state.ball.dashUsed = false;
+                state.ball.portalCooldown = 0;
+
+                state.hole.x = holeX;
+                state.hole.z = holeZ;
+                state.hole.onUpperDeck = holeUpper;
+                state.hole.y = holeUpper ? DECK_Y : 0;
+                state.hole.r = state.strokeRule.magnetHole ? 1.32 : 1.08;
+
+                state.par = parEst;
+                state.bannerTimer = 2.8;
+
+                buildCourse3DMeshes();
+            }
+
+            /**
+             * Automatically places sturdy wooden edge rails along outer edges of ground sections & decks,
+             * while keeping transitions between adjacent sections and ramps completely open!
+             */
+            function buildTrackBoundaryWalls() {
+                const rT = 0.55;
+
+                function hasGroundSupportAt(px, pz) {
+                    for (const gs of state.groundSections) {
+                        if (pointInRect(px, pz, gs.x, gs.z, gs.w, gs.d, 0.2)) return true;
+                    }
+                    for (const rm of state.ramps) {
+                        if (pointInRect(px, pz, rm.x, rm.z, rm.w, rm.d, 0.35)) return true;
+                    }
+                    return false;
+                }
+
+                for (const gs of state.groundSections) {
+                    const stepsX = Math.max(2, Math.round(gs.w / 2.5));
+                    const segW = gs.w / stepsX;
+                    for (let i = 0; i < stepsX; i++) {
+                        const sx = gs.x - gs.w / 2 + segW / 2 + i * segW;
+                        if (gs.railT && !hasGroundSupportAt(sx, gs.z - gs.d / 2 - 0.8)) {
+                            state.groundWalls.push({ x: sx, z: gs.z - gs.d / 2 + rT / 2, w: segW, d: rT });
+                        }
+                        if (gs.railB && !hasGroundSupportAt(sx, gs.z + gs.d / 2 + 0.8)) {
+                            state.groundWalls.push({ x: sx, z: gs.z + gs.d / 2 - rT / 2, w: segW, d: rT });
+                        }
+                    }
+
+                    const stepsZ = Math.max(2, Math.round(gs.d / 2.5));
+                    const segD = gs.d / stepsZ;
+                    for (let j = 0; j < stepsZ; j++) {
+                        const sz = gs.z - gs.d / 2 + segD / 2 + j * segD;
+                        if (gs.railL && !hasGroundSupportAt(gs.x - gs.w / 2 - 0.8, sz)) {
+                            state.groundWalls.push({ x: gs.x - gs.w / 2 + rT / 2, z: sz, w: rT, d: segD });
+                        }
+                        if (gs.railR && !hasGroundSupportAt(gs.x + gs.w / 2 + 0.8, sz)) {
+                            state.groundWalls.push({ x: gs.x + gs.w / 2 - rT / 2, z: sz, w: rT, d: segD });
+                        }
+                    }
+                }
+
+                function hasUpperSupportAt(px, pz) {
+                    for (const dk of state.decks) {
+                        if (pointInRect(px, pz, dk.x, dk.z, dk.w, dk.d, 0.2)) return true;
+                    }
+                    for (const rm of state.ramps) {
+                        if (pointInRect(px, pz, rm.x, rm.z, rm.w, rm.d, 0.35)) return true;
+                    }
+                    return false;
+                }
+
+                for (const dk of state.decks) {
+                    const stepsX = Math.max(2, Math.round(dk.w / 2.5));
+                    const segW = dk.w / stepsX;
+                    for (let i = 0; i < stepsX; i++) {
+                        const sx = dk.x - dk.w / 2 + segW / 2 + i * segW;
+                        if (!hasUpperSupportAt(sx, dk.z - dk.d / 2 - 0.8)) {
+                            state.upperWalls.push({ x: sx, z: dk.z - dk.d / 2 + rT / 2, w: segW, d: rT });
+                        }
+                        if (!hasUpperSupportAt(sx, dk.z + dk.d / 2 + 0.8)) {
+                            state.upperWalls.push({ x: sx, z: dk.z + dk.d / 2 - rT / 2, w: segW, d: rT });
+                        }
+                    }
+
+                    const stepsZ = Math.max(2, Math.round(dk.d / 2.5));
+                    const segD = dk.d / stepsZ;
+                    for (let j = 0; j < stepsZ; j++) {
+                        const sz = dk.z - dk.d / 2 + segD / 2 + j * segD;
+                        if (!hasUpperSupportAt(dk.x - dk.w / 2 - 0.8, sz)) {
+                            state.upperWalls.push({ x: dk.x - dk.w / 2 + rT / 2, z: sz, w: rT, d: segD });
+                        }
+                        if (!hasUpperSupportAt(dk.x + dk.w / 2 + 0.8, sz)) {
+                            state.upperWalls.push({ x: dk.x + dk.w / 2 - rT / 2, z: sz, w: rT, d: segD });
+                        }
+                    }
+                }
+            }
+
+            // =========================================================
+            // 8. RICH 3D COURSE MESHES & DECORATIVE ENVIRONMENT
+            // =========================================================
+            function buildCourse3DMeshes() {
+                clearCourseGroup();
+                const th = state.theme;
+
+                const turfTex = createTurfTexture(th.turfA, th.turfB);
+                const deckTex = createTurfTexture(th.deckA, th.deckB);
+                const woodTex = createWoodTexture(th.wood, th.woodDark);
+
+                const groundMat = new THREE.MeshStandardMaterial({
+                    map: turfTex,
+                    roughness: 0.78,
+                    metalness: 0.04
+                });
+                const deckMat = new THREE.MeshStandardMaterial({
+                    map: deckTex,
+                    roughness: 0.72,
+                    metalness: 0.05
+                });
+                const stoneBaseMat = new THREE.MeshStandardMaterial({
+                    color: th.stone,
+                    roughness: 0.85
+                });
+                const woodRailMat = new THREE.MeshStandardMaterial({
+                    map: woodTex,
+                    roughness: 0.55
+                });
+                const woodCapMat = new THREE.MeshStandardMaterial({
+                    color: 0xfde68a,
+                    roughness: 0.4
+                });
+
+                // 1. Ground Fairway Sections with deep stone cliff foundations rising out of the water!
+                for (const gs of state.groundSections) {
+                    const topSlab = new THREE.Mesh(new THREE.BoxGeometry(gs.w, 0.4, gs.d), groundMat);
+                    topSlab.position.set(gs.x, -0.2, gs.z);
+                    topSlab.receiveShadow = true;
+                    topSlab.castShadow = true;
+                    courseGroup.add(topSlab);
+
+                    const cliff = new THREE.Mesh(new THREE.BoxGeometry(gs.w - 0.3, 2.2, gs.d - 0.3), stoneBaseMat);
+                    cliff.position.set(gs.x, -1.5, gs.z);
+                    cliff.receiveShadow = true;
+                    courseGroup.add(cliff);
+                }
+
+                // 2. Ground Wooden Rails + Corner Posts
+                for (const gw of state.groundWalls) {
+                    const rail = new THREE.Mesh(new THREE.BoxGeometry(gw.w, 0.95, gw.d), woodRailMat);
+                    rail.position.set(gw.x, 0.475, gw.z);
+                    rail.castShadow = true;
+                    rail.receiveShadow = true;
+                    courseGroup.add(rail);
+
+                    const cap = new THREE.Mesh(new THREE.BoxGeometry(gw.w + 0.08, 0.16, gw.d + 0.08), woodCapMat);
+                    cap.position.set(gw.x, 0.98, gw.z);
+                    cap.castShadow = true;
+                    courseGroup.add(cap);
+                }
+
+                // 3. Elevated Overpass Decks + Arched Stone Bridge Piers
+                for (const dk of state.decks) {
+                    const slab = new THREE.Mesh(new THREE.BoxGeometry(dk.w, 0.5, dk.d), deckMat);
+                    slab.position.set(dk.x, DECK_Y - 0.25, dk.z);
+                    slab.castShadow = true;
+                    slab.receiveShadow = true;
+                    courseGroup.add(slab);
+
+                    const beam = new THREE.Mesh(new THREE.BoxGeometry(dk.w - 0.2, 0.45, dk.d - 0.2), woodRailMat);
+                    beam.position.set(dk.x, DECK_Y - 0.72, dk.z);
+                    beam.castShadow = true;
+                    courseGroup.add(beam);
+
+                    // Support pillars going down into the water
+                    const corners = [
+                        [dk.x - dk.w / 2 + 0.8, dk.z - dk.d / 2 + 0.8],
+                        [dk.x + dk.w / 2 - 0.8, dk.z - dk.d / 2 + 0.8],
+                        [dk.x - dk.w / 2 + 0.8, dk.z + dk.d / 2 - 0.8],
+                        [dk.x + dk.w / 2 - 0.8, dk.z + dk.d / 2 - 0.8]
+                    ];
+                    for (const [px, pz] of corners) {
+                        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, DECK_Y + 2.2, 16), stoneBaseMat);
+                        col.position.set(px, (DECK_Y - 2.2) / 2, pz);
+                        col.castShadow = true;
+                        col.receiveShadow = true;
+                        courseGroup.add(col);
+                    }
+                }
+
+                // 4. Upper Deck Guardrails
+                for (const uw of state.upperWalls) {
+                    const rail = new THREE.Mesh(new THREE.BoxGeometry(uw.w, 0.85, uw.d), woodRailMat);
+                    rail.position.set(uw.x, DECK_Y + 0.425, uw.z);
+                    rail.castShadow = true;
+                    courseGroup.add(rail);
+
+                    const cap = new THREE.Mesh(new THREE.BoxGeometry(uw.w + 0.08, 0.14, uw.d + 0.08), woodCapMat);
+                    cap.position.set(uw.x, DECK_Y + 0.88, uw.z);
+                    courseGroup.add(cap);
+                }
+
+                // 5. 3D Sloped Ramps connecting Ground to Overpasses
+                for (const rm of state.ramps) {
+                    const grp = buildWedgeRampMesh(rm, deckMat, woodRailMat);
+                    courseGroup.add(grp);
+                }
+
+                // 6. Crystal Bounce Bumpers (Glowing Octahedral Energy Crystals on Stone Pedestals)
+                for (const cb of state.crystalBumpers) {
+                    const grp = new THREE.Group();
+                    const baseY = cb.upper ? DECK_Y : 0;
+
+                    const ped = new THREE.Mesh(
+                        new THREE.CylinderGeometry(cb.r * 0.85, cb.r, 0.45, 16),
+                        stoneBaseMat
+                    );
+                    ped.position.y = 0.225;
+                    ped.castShadow = true;
+                    ped.receiveShadow = true;
+                    grp.add(ped);
+
+                    const crystal = new THREE.Mesh(
+                        new THREE.OctahedronGeometry(cb.r * 0.78, 0),
+                        new THREE.MeshStandardMaterial({
+                            color: 0x38bdf8,
+                            emissive: 0x0284c7,
+                            emissiveIntensity: 0.65,
+                            roughness: 0.15,
+                            metalness: 0.2
+                        })
+                    );
+                    crystal.position.y = 1.25;
+                    crystal.castShadow = true;
+                    grp.add(crystal);
+
+                    grp.position.set(cb.x, baseY, cb.z);
+                    courseGroup.add(grp);
+                    cb.mesh = grp;
+                    animatedProps.push({ mesh: crystal, kind: 'crystal', baseY: 1.25 });
+                }
+
+                // 7. Sand Bunkers
+                const sandMat = new THREE.MeshStandardMaterial({ color: th.sand, roughness: 0.96 });
+                for (const st of state.sandTraps) {
+                    const geo = new THREE.CylinderGeometry(1, 1, 0.08, 28);
+                    geo.scale(st.rx, 1, st.rz);
+                    const m = new THREE.Mesh(geo, sandMat);
+                    m.position.set(st.x, (st.upper ? DECK_Y : 0) + 0.03, st.z);
+                    m.receiveShadow = true;
+                    courseGroup.add(m);
+                }
+
+                // 8. Animated Chevron Speed Boost Strips
+                const boostMat = new THREE.MeshBasicMaterial({ map: boostChevronTex });
+                for (const bp of state.boostPads) {
+                    const baseY = (bp.upper ? DECK_Y : 0) + 0.04;
+                    const pad = new THREE.Mesh(new THREE.BoxGeometry(bp.w, 0.06, bp.d), boostMat);
+                    pad.position.set(bp.x, baseY, bp.z);
+                    if (bp.dirZ !== 0) pad.rotation.y = bp.dirZ > 0 ? -Math.PI / 2 : Math.PI / 2;
+                    courseGroup.add(pad);
+                }
+
+                // 9. Paired 3D Spinning Energy Portals
+                for (const p of state.portals) {
+                    const baseY = p.upper ? DECK_Y : 0;
+                    const pGrp = new THREE.Group();
+
+                    const outerRing = new THREE.Mesh(
+                        new THREE.TorusGeometry(p.r * 0.85, 0.14, 12, 32),
+                        new THREE.MeshBasicMaterial({ color: p.color })
+                    );
+                    outerRing.rotation.x = Math.PI / 2;
+                    pGrp.add(outerRing);
+
+                    const innerVortex = new THREE.Mesh(
+                        new THREE.CircleGeometry(p.r * 0.76, 28),
+                        new THREE.MeshBasicMaterial({
+                            color: p.color,
+                            transparent: true,
+                            opacity: 0.32,
+                            side: THREE.DoubleSide
+                        })
+                    );
+                    innerVortex.rotation.x = -Math.PI / 2;
+                    innerVortex.position.y = 0.05;
+                    pGrp.add(innerVortex);
+
+                    pGrp.position.set(p.x, baseY + 0.18, p.z);
+                    courseGroup.add(pGrp);
+                    animatedProps.push({ mesh: outerRing, kind: 'portal' });
+                }
+
+                // 10. Golf Cup & Animated Flagpole
+                const hl = state.hole;
+                const cupMesh = new THREE.Mesh(
+                    new THREE.CylinderGeometry(hl.r, hl.r, 0.08, 32),
+                    new THREE.MeshBasicMaterial({ color: 0x04070d })
+                );
+                cupMesh.position.set(hl.x, hl.y + 0.03, hl.z);
+                courseGroup.add(cupMesh);
+
+                const rimGeo = new THREE.RingGeometry(hl.r, hl.r + 0.16, 32);
+                rimGeo.rotateX(-Math.PI / 2);
+                const rimMesh = new THREE.Mesh(rimGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+                rimMesh.position.set(hl.x, hl.y + 0.05, hl.z);
+                courseGroup.add(rimMesh);
+
+                const pole = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.08, 0.08, 4.8, 12),
+                    new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.4, roughness: 0.2 })
+                );
+                pole.position.set(hl.x, hl.y + 2.4, hl.z);
+                pole.castShadow = true;
+                courseGroup.add(pole);
+
+                const flagShape = new THREE.Shape();
+                flagShape.moveTo(0, 0);
+                flagShape.lineTo(1.9, -0.45);
+                flagShape.lineTo(0, -0.9);
+                flagShape.closePath();
+                const flagMesh = new THREE.Mesh(
+                    new THREE.ShapeGeometry(flagShape),
+                    new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
+                );
+                flagMesh.position.set(hl.x, hl.y + 4.7, hl.z);
+                courseGroup.add(flagMesh);
+                animatedProps.push({ mesh: flagMesh, kind: 'flag' });
+
+                // 11. Scenic Lagoon Islands with Stylized Pine Trees & Rocks around the track
+                spawnScenicLagoonIslands(groundMat, stoneBaseMat);
+            }
+
+            function spawnScenicLagoonIslands(groundMat, stoneMat) {
+                const spots = [
+                    { x: -32, z: -28, r: 6.5 },
+                    { x: 12, z: -34, r: 8.0 },
+                    { x: 38, z: -28, r: 6.0 },
+                    { x: -34, z: 28, r: 7.5 },
+                    { x: 36, z: 28, r: 7.0 }
+                ];
+                const foliageMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
+                const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+
+                for (const sp of spots) {
+                    // Verify island does not overlap any track section
+                    let overlaps = false;
+                    for (const gs of state.groundSections) {
+                        if (pointInRect(sp.x, sp.z, gs.x, gs.z, gs.w + sp.r * 2, gs.d + sp.r * 2, 1)) overlaps = true;
+                    }
+                    if (overlaps) continue;
+
+                    const isl = new THREE.Mesh(new THREE.CylinderGeometry(sp.r, sp.r + 1.4, 2.4, 14), groundMat);
+                    isl.position.set(sp.x, -1.2, sp.z);
+                    isl.receiveShadow = true;
+                    courseGroup.add(isl);
+
+                    // Stylized Low-Poly Pine Tree
+                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 2.2, 8), trunkMat);
+                    trunk.position.set(sp.x, 1.1, sp.z);
+                    trunk.castShadow = true;
+                    courseGroup.add(trunk);
+
+                    const cone1 = new THREE.Mesh(new THREE.ConeGeometry(2.1, 3.6, 8), foliageMat);
+                    cone1.position.set(sp.x, 3.2, sp.z);
+                    cone1.castShadow = true;
+                    courseGroup.add(cone1);
+
+                    const cone2 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.8, 8), foliageMat);
+                    cone2.position.set(sp.x, 4.8, sp.z);
+                    cone2.castShadow = true;
+                    courseGroup.add(cone2);
+                }
+            }
+
+            function buildWedgeRampMesh(rm, rampMat, railMat) {
+                const grp = new THREE.Group();
+                const isEW = rm.dir === 'east' || rm.dir === 'west';
+                const len = isEW ? rm.w : rm.d;
+                const wid = isEW ? rm.d : rm.w;
+
+                const shape = new THREE.Shape();
+                shape.moveTo(-len / 2, 0);
+                shape.lineTo(len / 2, 0);
+                shape.lineTo(len / 2, DECK_Y);
+                shape.closePath();
+
+                const geo = new THREE.ExtrudeGeometry(shape, { depth: wid, bevelEnabled: false });
+                geo.translate(0, 0, -wid / 2);
+
+                const mesh = new THREE.Mesh(geo, rampMat);
+                mesh.receiveShadow = true;
+                mesh.castShadow = true;
+                grp.add(mesh);
+
+                const slopeLen = Math.hypot(len, DECK_Y);
+                const slopeAng = Math.atan2(DECK_Y, len);
+                [-wid / 2 + 0.25, wid / 2 - 0.25].forEach(zOff => {
+                    const rMesh = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.65, 0.45), railMat);
+                    rMesh.position.set(0, DECK_Y / 2 + 0.25, zOff);
+                    rMesh.rotation.z = slopeAng;
+                    rMesh.castShadow = true;
+                    grp.add(rMesh);
+                });
+
+                grp.position.set(rm.x, 0, rm.z);
+                if (rm.dir === 'west') grp.rotation.y = Math.PI;
+                else if (rm.dir === 'south') grp.rotation.y = -Math.PI / 2;
+                else if (rm.dir === 'north') grp.rotation.y = Math.PI / 2;
+
+                return grp;
+            }
+
+            generateLevel(state.levelNum);
+
+            // =========================================================
+            // 9. MULTI-LEVEL 3D TRACK PHYSICS & WATER FALL DETECTION
+            // =========================================================
+            function pointInRect(px, pz, rx, rz, rw, rd, pad = 0) {
+                return (
+                    px >= rx - rw / 2 - pad &&
+                    px <= rx + rw / 2 + pad &&
+                    pz >= rz - rd / 2 - pad &&
+                    pz <= rz + rd / 2 + pad
+                );
+            }
+
+            function computeTrackElevation(b) {
+                // 1. Check Ramps
+                for (const rm of state.ramps) {
+                    if (pointInRect(b.x, b.z, rm.x, rm.z, rm.w, rm.d, 0.15)) {
+                        let t = 0;
+                        if (rm.dir === 'east') t = (b.x - (rm.x - rm.w / 2)) / rm.w;
+                        else if (rm.dir === 'west') t = ((rm.x + rm.w / 2) - b.x) / rm.w;
+                        else if (rm.dir === 'south') t = (b.z - (rm.z - rm.d / 2)) / rm.d;
+                        else if (rm.dir === 'north') t = ((rm.z + rm.d / 2) - b.z) / rm.d;
+
+                        t = Math.max(0, Math.min(1, t));
+                        if (!b.onUpperDeck && t < 0.35) b.onUpperDeck = true;
+                        if (b.onUpperDeck) {
+                            if (t <= 0.04) b.onUpperDeck = false;
+                            return { y: t * DECK_Y, overWater: false };
+                        }
+                    }
+                }
+
+                // 2. Check Elevated Decks
+                if (b.onUpperDeck) {
+                    for (const dk of state.decks) {
+                        if (pointInRect(b.x, b.z, dk.x, dk.z, dk.w, dk.d, 0.25)) {
+                            return { y: DECK_Y, overWater: false };
+                        }
+                    }
+                    // Rolled off an open bridge edge -> drops down to check if ground track is beneath!
+                    b.onUpperDeck = false;
+                    sfx.bounce(18);
+                    spawnParticles3D(b.x, 0.4, b.z, '#FFFFFF', 10);
+                }
+
+                // 3. Check Ground Track Sections
+                for (const gs of state.groundSections) {
+                    if (pointInRect(b.x, b.z, gs.x, gs.z, gs.w, gs.d, 0.25)) {
+                        return { y: 0, overWater: false };
+                    }
+                }
+                for (const rm of state.ramps) {
+                    if (pointInRect(b.x, b.z, rm.x, rm.z, rm.w, rm.d, 0.25)) {
+                        return { y: 0, overWater: false };
+                    }
+                }
+
+                return { y: -2.2, overWater: true };
+            }
+
+            function update(dt) {
+                state.clock += dt;
+                boostChevronTex.offset.x -= dt * 1.6;
+
+                if (state.bannerTimer > 0) {
+                    state.bannerTimer = Math.max(0, state.bannerTimer - dt);
+                }
+
+                for (const item of animatedProps) {
+                    if (item.kind === 'portal') {
+                        item.mesh.rotation.z = state.clock * 3.5;
+                    } else if (item.kind === 'flag') {
+                        item.mesh.rotation.y = Math.sin(state.clock * 5.2) * 0.26;
+                    } else if (item.kind === 'crystal') {
+                        item.mesh.rotation.y = state.clock * 2.2;
+                        item.mesh.position.y = item.baseY + Math.sin(state.clock * 4) * 0.16;
+                    }
+                }
+
+                for (const cb of state.crystalBumpers) {
+                    if (cb.moving) {
+                        cb.x = cb.baseX + Math.sin(state.clock * cb.spd + cb.phase) * cb.ampX;
+                        cb.z = cb.baseZ + Math.sin(state.clock * cb.spd + cb.phase) * cb.ampZ;
+                        if (cb.mesh) {
+                            cb.mesh.position.x = cb.x;
+                            cb.mesh.position.z = cb.z;
+                        }
+                    }
+                }
+
+                if (state.levelCleared) {
+                    state.clearTimer -= dt;
+                    if (state.clearTimer <= 0) {
+                        state.levelNum += 1;
+                        savedStats.levelNum = state.levelNum;
+                        saveProgress();
+                        generateLevel(state.levelNum);
+                    }
+                }
+
+                const b = state.ball;
+                if (b.portalCooldown > 0) {
+                    b.portalCooldown = Math.max(0, b.portalCooldown - dt);
+                }
+
+                if (!state.levelCleared && !b.atRest) {
+                    const subSteps = 4;
+                    const subDt = dt / subSteps;
+
+                    for (let s = 0; s < subSteps; s++) {
+                        // Wind & Slope Gravity on Ramps
+                        b.vx += state.fieldRule.windX * subDt;
+                        b.vz += state.fieldRule.windZ * subDt;
+
+                        // Realistic slope resistance / downhill acceleration when on a ramp!
+                        for (const rm of state.ramps) {
+                            if (b.onUpperDeck && pointInRect(b.x, b.z, rm.x, rm.z, rm.w, rm.d, 0)) {
+                                const slopePull = 11.5;
+                                if (rm.dir === 'east') b.vx -= slopePull * subDt;
+                                else if (rm.dir === 'west') b.vx += slopePull * subDt;
+                                else if (rm.dir === 'south') b.vz -= slopePull * subDt;
+                                else if (rm.dir === 'north') b.vz += slopePull * subDt;
+                            }
+                        }
+
+                        // Magnetic Hole Attraction
+                        if (state.strokeRule.magnetHole && b.onUpperDeck === state.hole.onUpperDeck) {
+                            const dx = state.hole.x - b.x;
+                            const dz = state.hole.z - b.z;
+                            const dist = Math.hypot(dx, dz);
+                            if (dist < 7.2 && dist > 0.05) {
+                                const pull = (1 - dist / 7.2) * 26;
+                                b.vx += (dx / dist) * pull * subDt;
+                                b.vz += (dz / dist) * pull * subDt;
+                            }
+                        }
+
+                        // Sand Bunker Check
+                        let inSand = false;
+                        for (const st of state.sandTraps) {
+                            if (st.upper === b.onUpperDeck) {
+                                const nx = (b.x - st.x) / st.rx;
+                                const nz = (b.z - st.z) / st.rz;
+                                if (nx * nx + nz * nz <= 1.0) {
+                                    inSand = true;
+                                    break;
+                                }
+                            }
+                        }
+
+                        const baseFric = inSand ? 0.92 : state.fieldRule.friction;
+                        const fricFactor = Math.pow(baseFric, subDt * 60);
+                        b.vx *= fricFactor;
+                        b.vz *= fricFactor;
+
+                        b.x += b.vx * subDt;
+                        b.z += b.vz * subDt;
+
+                        const elev = computeTrackElevation(b);
+                        if (elev.overWater) {
+                            sfx.splash();
+                            spawnParticles3D(b.x, -1.6, b.z, '#38BDF8', 24);
+                            addFloater(b.x, 1.2, b.z, 'УПАЛ В ВОДУ! +1 УДАР', '#7DD3FC');
+                            state.strokesThisHole += 1;
+                            state.totalStrokes += 1;
+                            saveProgress();
+
+                            b.x = b.safeX;
+                            b.z = b.safeZ;
+                            b.onUpperDeck = b.safeUpper;
+                            b.y = (b.safeUpper ? DECK_Y : 0) + BALL_R;
+                            b.vx = 0;
+                            b.vz = 0;
+                            b.atRest = true;
+                            b.dashUsed = false;
+                            break;
+                        }
+
+                        b.y = elev.y + BALL_R;
+                        resolve3DCollisions(b);
+
+                        // Speed Boost Strips
+                        for (const bp of state.boostPads) {
+                            if (bp.upper === b.onUpperDeck && pointInRect(b.x, b.z, bp.x, bp.z, bp.w, bp.d, 0)) {
+                                b.vx += bp.dirX * 42 * subDt;
+                                b.vz += bp.dirZ * 42 * subDt;
+                                if (Math.random() < 0.25) sfx.boost();
+                            }
+                        }
+
+                        // Paired Teleporters
+                        if (b.portalCooldown <= 0 && state.portals.length >= 2) {
+                            for (const p of state.portals) {
+                                if (p.upper === b.onUpperDeck && Math.hypot(b.x - p.x, b.z - p.z) < p.r) {
+                                    const dest = state.portals[p.pairIndex];
+                                    if (dest) {
+                                        sfx.portal();
+                                        spawnParticles3D(p.x, b.y, p.z, p.color, 16);
+                                        b.x = dest.x;
+                                        b.z = dest.z;
+                                        b.onUpperDeck = dest.upper;
+                                        b.y = (dest.upper ? DECK_Y : 0) + BALL_R;
+                                        b.portalCooldown = 0.55;
+                                        spawnParticles3D(dest.x, b.y, dest.z, dest.color, 16);
+                                        addFloater(dest.x, b.y + 1.6, dest.z, 'ТЕЛЕПОРТ!', dest.color);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+
+                        // Hole Capture
+                        if (b.onUpperDeck === state.hole.onUpperDeck) {
+                            const hDist = Math.hypot(b.x - state.hole.x, b.z - state.hole.z);
+                            const speed = Math.hypot(b.vx, b.vz);
+                            if (hDist < state.hole.r - 0.12 && speed < 25) {
+                                captureHole();
+                                break;
+                            }
+                        }
+                    }
+
+                    if (Math.hypot(b.vx, b.vz) < 0.45) {
+                        b.restTimer += dt;
+                        if (b.restTimer > 0.25) {
+                            b.vx = 0;
+                            b.vz = 0;
+                            b.atRest = true;
+                            b.dashUsed = false;
+                            b.safeX = b.x;
+                            b.safeZ = b.z;
+                            b.safeUpper = b.onUpperDeck;
+                        }
+                    } else {
+                        b.restTimer = 0;
+                    }
+                }
+
+                // Sync Ball Mesh & Contact Shadow
+                ballMesh.position.set(b.x, b.y, b.z);
+                ballMesh.rotation.z -= b.vx * dt * 1.5;
+                ballMesh.rotation.x += b.vz * dt * 1.5;
+
+                shadowDisc.position.set(b.x, b.y - BALL_R + 0.03, b.z);
+
+                if (!b.atRest && state.strokeRule.airDash && !b.dashUsed) {
+                    haloMesh.visible = true;
+                    haloMesh.position.set(b.x, b.y - BALL_R + 0.08, b.z);
+                    const s = 1 + Math.sin(state.clock * 12) * 0.14;
+                    haloMesh.scale.set(s, s, 1);
+                } else {
+                    haloMesh.visible = false;
+                }
+
+                // 3D Dotted Trajectory Preview
+                if (state.aiming && b.atRest && !state.levelCleared) {
+                    const vec = getAimLaunchVelocity();
+                    if (vec.power > 0.12) {
+                        let px = b.x;
+                        let pz = b.z;
+                        let pvx = vec.vx;
+                        let pvz = vec.vz;
+                        const stepDt = 0.045;
+                        for (let i = 0; i < aimDots.length; i++) {
+                            pvx = (pvx + state.fieldRule.windX * stepDt) * Math.pow(state.fieldRule.friction, stepDt * 60);
+                            pvz = (pvz + state.fieldRule.windZ * stepDt) * Math.pow(state.fieldRule.friction, stepDt * 60);
+                            px += pvx * stepDt;
+                            pz += pvz * stepDt;
+                            aimDots[i].visible = true;
+                            aimDots[i].position.set(px, b.y, pz);
+                        }
+                    } else {
+                        aimDots.forEach(d => (d.visible = false));
+                    }
+                } else {
+                    aimDots.forEach(d => (d.visible = false));
+                }
+
+                for (let i = state.particles3D.length - 1; i >= 0; i--) {
+                    const pt = state.particles3D[i];
+                    pt.vy -= 18 * dt;
+                    pt.mesh.position.x += pt.vx * dt;
+                    pt.mesh.position.y += pt.vy * dt;
+                    pt.mesh.position.z += pt.vz * dt;
+                    pt.life -= dt;
+                    pt.mesh.scale.setScalar(Math.max(0.01, pt.life / pt.maxLife));
+                    if (pt.life <= 0) {
+                        scene.remove(pt.mesh);
+                        state.particles3D.splice(i, 1);
+                    }
+                }
+
+                for (let i = state.floaters.length - 1; i >= 0; i--) {
+                    const f = state.floaters[i];
+                    f.y += 1.4 * dt;
+                    f.life -= dt;
+                    if (f.life <= 0) state.floaters.splice(i, 1);
+                }
+
+                updateCamera(dt);
+            }
+
+            function resolve3DCollisions(b) {
+                const rest = state.fieldRule.restitution;
+
+                if (!b.onUpperDeck) {
+                    for (const gw of state.groundWalls) {
+                        collideCircleAABB(b, gw.x, gw.z, gw.w, gw.d, rest);
+                    }
+                } else {
+                    for (const uw of state.upperWalls) {
+                        collideCircleAABB(b, uw.x, uw.z, uw.w, uw.d, rest);
+                    }
+                }
+
+                for (const rm of state.ramps) {
+                    if (pointInRect(b.x, b.z, rm.x, rm.z, rm.w + 0.6, rm.d + 0.6, 0)) {
+                        const isEW = rm.dir === 'east' || rm.dir === 'west';
+                        const rT = 0.45;
+                        if (isEW) {
+                            collideCircleAABB(b, rm.x, rm.z - rm.d / 2 + rT / 2, rm.w, rT, rest);
+                            collideCircleAABB(b, rm.x, rm.z + rm.d / 2 - rT / 2, rm.w, rT, rest);
+                        } else {
+                            collideCircleAABB(b, rm.x - rm.w / 2 + rT / 2, rm.z, rT, rm.d, rest);
+                            collideCircleAABB(b, rm.x + rm.w / 2 - rT / 2, rm.z, rT, rm.d, rest);
+                        }
+                    }
+                }
+
+                // Crystal Bounce Bumpers (high-energy elastic rebound buff!)
+                for (const cb of state.crystalBumpers) {
+                    if (cb.upper === b.onUpperDeck) {
+                        const dx = b.x - cb.x;
+                        const dz = b.z - cb.z;
+                        const dist = Math.hypot(dx, dz);
+                        const sumR = BALL_R + cb.r;
+                        if (dist < sumR) {
+                            const d = dist || 0.001;
+                            const nx = dx / d;
+                            const nz = dz / d;
+                            b.x += nx * (sumR - d);
+                            b.z += nz * (sumR - d);
+                            const speed = Math.max(20, Math.hypot(b.vx, b.vz) * 1.25);
+                            b.vx = nx * speed;
+                            b.vz = nz * speed;
+                            sfx.crystal();
+                            spawnParticles3D(cb.x, b.y + 0.6, cb.z, '#38BDF8', 12);
+                            addFloater(cb.x, b.y + 1.8, cb.z, 'ОТСКОК +25%!', '#38BDF8');
+                        }
+                    }
+                }
+            }
+
+            function collideCircleAABB(b, cx, cz, w, d, rest) {
+                const halfW = w / 2;
+                const halfD = d / 2;
+                const closestX = Math.max(cx - halfW, Math.min(b.x, cx + halfW));
+                const closestZ = Math.max(cz - halfD, Math.min(b.z, cz + halfD));
+                const dx = b.x - closestX;
+                const dz = b.z - closestZ;
+                const distSq = dx * dx + dz * dz;
+
+                if (distSq < BALL_R * BALL_R) {
+                    const dist = Math.sqrt(distSq) || 0.001;
+                    const nx = dx / dist;
+                    const nz = dz / dist;
+                    b.x += nx * (BALL_R - dist);
+                    b.z += nz * (BALL_R - dist);
+
+                    const vn = b.vx * nx + b.vz * nz;
+                    if (vn < 0) {
+                        if (Math.abs(vn) > 2.2) {
+                            sfx.bounce(Math.abs(vn));
+                            spawnParticles3D(closestX, b.y, closestZ, '#FDE68A', 4);
+                        }
+                        b.vx -= (1 + rest) * vn * nx;
+                        b.vz -= (1 + rest) * vn * nz;
+                    }
+                }
+            }
+
+            function captureHole() {
+                if (state.levelCleared) return;
+                state.levelCleared = true;
+                state.clearTimer = 1.75;
+                state.ball.x = state.hole.x;
+                state.ball.z = state.hole.z;
+                state.ball.y = state.hole.y + 0.15;
+                state.ball.vx = 0;
+                state.ball.vz = 0;
+                state.ball.atRest = true;
+
+                state.holesCleared += 1;
+                savedStats.holesCleared = state.holesCleared;
+                savedStats.totalStrokes = state.totalStrokes;
+                saveProgress();
+
+                sfx.hole();
+                spawnParticles3D(state.hole.x, state.hole.y + 0.6, state.hole.z, '#FACC15', 30);
+                const diff = state.strokesThisHole - state.par;
+                const label = state.strokesThisHole === 1
+                    ? 'HOLE IN ONE!'
+                    : diff <= -1
+                    ? 'БЁРДИ! ОТЛИЧНО!'
+                    : diff === 0
+                    ? 'ПАР! МЯЧ В ЛУНКЕ'
+                    : 'ТРАССА ПРОЙДЕНА!';
+                addFloater(state.hole.x, state.hole.y + 2.4, state.hole.z, label, '#FACC15');
+            }
+
+            function spawnParticles3D(x, y, z, colorHex, count) {
+                const geo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+                const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+                for (let i = 0; i < count; i++) {
+                    const mesh = new THREE.Mesh(geo, mat);
+                    mesh.position.set(x, y, z);
+                    scene.add(mesh);
+                    const a = Math.random() * Math.PI * 2;
+                    const spd = 2 + Math.random() * 6;
+                    state.particles3D.push({
+                        mesh,
+                        vx: Math.cos(a) * spd,
+                        vy: 3 + Math.random() * 5,
+                        vz: Math.sin(a) * spd,
+                        life: 0.45 + Math.random() * 0.25,
+                        maxLife: 0.7
+                    });
+                }
+            }
+
+            function addFloater(x, y, z, text, color) {
+                state.floaters.push({ x, y, z, text, color, life: 1.35 });
+            }
+
+            // =========================================================
+            // 10. TOP-DOWN 3D CAMERA & ORBIT ROTATION
+            // =========================================================
+            function updateCamera(dt) {
+                const b = state.ball;
+                const aspect = W / Math.max(1, H);
+                const isOverview = state.cameraOverview;
+
+                const desiredTargetX = isOverview ? 0 : b.x * 0.72;
+                const desiredTargetZ = isOverview ? 0 : b.z * 0.72;
+                const desiredHeight = isOverview
+                    ? (aspect < 1 ? 94 : 68)
+                    : (aspect < 1 ? 52 : 38);
+                const horizRadius = desiredHeight * 0.42;
+
+                state.camTarget.x += (desiredTargetX - state.camTarget.x) * Math.min(1, dt * 6);
+                state.camTarget.z += (desiredTargetZ - state.camTarget.z) * Math.min(1, dt * 6);
+                state.camTarget.y += ((b.onUpperDeck && !isOverview ? DECK_Y * 0.5 : 0) - state.camTarget.y) * Math.min(1, dt * 5);
+
+                const targetCamPos = new THREE.Vector3(
+                    state.camTarget.x + Math.sin(state.camYaw) * horizRadius,
+                    desiredHeight,
+                    state.camTarget.z + Math.cos(state.camYaw) * horizRadius
+                );
+                state.camPos.lerp(targetCamPos, Math.min(1, dt * 6));
+                camera.position.copy(state.camPos);
+                camera.lookAt(state.camTarget);
+            }
+
+            const raycaster = new THREE.Raycaster();
+            function screenToGroundPlane(sx, sy, planeY = 0) {
+                const ndc = new THREE.Vector2((sx / W) * 2 - 1, -(sy / H) * 2 + 1);
+                raycaster.setFromCamera(ndc, camera);
+                const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY);
+                const hit = new THREE.Vector3();
+                raycaster.ray.intersectPlane(plane, hit);
+                return hit;
+            }
+
+            function project3DToScreen(x, y, z) {
+                const v = new THREE.Vector3(x, y, z).project(camera);
+                return {
+                    x: (v.x * 0.5 + 0.5) * W,
+                    y: (-v.y * 0.5 + 0.5) * H
+                };
+            }
+
+            // =========================================================
+            // 11. 2D HUD OVERLAY RENDERING
+            // =========================================================
+            function regHit(id, x, y, w, h, fn) {
+                state.hitboxes.push({ id, x, y, w, h, fn });
+            }
+
+            function roundRect(x, y, w, h, r) {
+                hud.beginPath();
+                hud.moveTo(x + r, y);
+                hud.lineTo(x + w - r, y);
+                hud.quadraticCurveTo(x + w, y, x + w, y + r);
+                hud.lineTo(x + w, y + h - r);
+                hud.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                hud.lineTo(x + r, y + h);
+                hud.quadraticCurveTo(x, y + h, x, y + h - r);
+                hud.lineTo(x, y + r);
+                hud.quadraticCurveTo(x, y, x + r, y);
+                hud.closePath();
+            }
+
+            function renderHUD() {
+                state.hitboxes = [];
+                hud.clearRect(0, 0, W, H);
+                const th = state.theme;
+
+                if (state.aiming && state.ball.atRest && !state.levelCleared) {
+                    const ballScr = project3DToScreen(state.ball.x, state.ball.y, state.ball.z);
+                    const vec = getAimLaunchVelocity();
+                    if (vec.power > 0.12) {
+                        const endScr = project3DToScreen(
+                            state.ball.x + vec.vx * 0.35,
+                            state.ball.y,
+                            state.ball.z + vec.vz * 0.35
+                        );
+                        const col = vec.ratio > 0.78 ? '#EF4444' : vec.ratio > 0.45 ? '#FACC15' : '#4ADE80';
+
+                        hud.save();
+                        hud.strokeStyle = col;
+                        hud.lineWidth = 3.5;
+                        hud.beginPath();
+                        hud.moveTo(ballScr.x, ballScr.y);
+                        hud.lineTo(endScr.x, endScr.y);
+                        hud.stroke();
+
+                        hud.fillStyle = col;
+                        hud.beginPath();
+                        hud.arc(endScr.x, endScr.y, 5, 0, Math.PI * 2);
+                        hud.fill();
+                        hud.restore();
+                    }
+                }
+
+                for (const f of state.floaters) {
+                    const scr = project3DToScreen(f.x, f.y, f.z);
+                    hud.save();
+                    hud.globalAlpha = Math.max(0, Math.min(1, f.life * 1.3));
+                    hud.font = '800 15px Inter, sans-serif';
+                    hud.textAlign = 'center';
+                    hud.fillStyle = '#040812';
+                    hud.fillText(f.text, scr.x + 1.5, scr.y + 1.5);
+                    hud.fillStyle = f.color;
+                    hud.fillText(f.text, scr.x, scr.y);
+                    hud.restore();
+                }
+
+                const pad = 10;
+                const barH = 44;
+                hud.fillStyle = 'rgba(6, 18, 30, 0.88)';
+                hud.fillRect(0, 0, W, 62);
+                hud.strokeStyle = 'rgba(255,255,255,0.12)';
+                hud.lineWidth = 1;
+                hud.beginPath();
+                hud.moveTo(0, 62);
+                hud.lineTo(W, 62);
+                hud.stroke();
+
+                roundRect(pad, 9, 86, barH, 10);
+                hud.fillStyle = '#112940';
+                hud.fill();
+                hud.fillStyle = '#E2E8F0';
+                hud.font = '600 12px Inter, sans-serif';
+                hud.textAlign = 'center';
+                hud.textBaseline = 'middle';
+                hud.fillText('← Портал', pad + 43, 31);
+                regHit('btn_portal', pad, 9, 86, barH, () => {
+                    sfx.click();
+                    window.location.href = 'index.html';
+                });
+
+                hud.fillStyle = '#F8FAFC';
+                hud.font = '800 14px Inter, sans-serif';
+                const deckTag = state.ball.onUpperDeck ? ' • ЭСТАКАДА' : '';
+                hud.fillText(`ТРАССА #${state.levelNum}  •  УДАРЫ: ${state.strokesThisHole} (ПАР ${state.par})${deckTag}`, W / 2, 23);
+
+                hud.fillStyle = th.accent;
+                hud.font = '600 11px Inter, sans-serif';
+                hud.fillText(`${th.name}  |  ${state.fieldRule.title}  |  ${state.strokeRule.title}`, W / 2, 43);
+
+                const camW = 84;
+                const rightBtnsStart = W - pad - 42 - 8 - 94 - 8 - camW;
+                if (rightBtnsStart > pad + 94) {
+                    roundRect(rightBtnsStart, 9, camW, barH, 10);
+                    hud.fillStyle = state.cameraOverview ? '#0284C7' : '#112940';
+                    hud.fill();
+                    hud.fillStyle = '#FFFFFF';
+                    hud.font = '700 11px Inter, sans-serif';
+                    hud.fillText(state.cameraOverview ? 'К мячу' : 'Обзор 3D', rightBtnsStart + camW / 2, 31);
+                    regHit('btn_cam', rightBtnsStart, 9, camW, barH, () => {
+                        sfx.click();
+                        state.cameraOverview = !state.cameraOverview;
+                    });
+                }
+
+                const genW = 94;
+                const genX = W - pad - 42 - 8 - genW;
+                roundRect(genX, 9, genW, barH, 10);
+                hud.fillStyle = '#0369A1';
+                hud.fill();
+                hud.strokeStyle = '#38BDF8';
+                hud.lineWidth = 1.2;
+                hud.stroke();
+                hud.fillStyle = '#FFFFFF';
+                hud.font = '700 11px Inter, sans-serif';
+                hud.fillText('↻ Новая трасса', genX + genW / 2, 31);
+                regHit('btn_regen', genX, 9, genW, barH, () => {
+                    sfx.click();
+                    generateLevel(state.levelNum);
+                });
+
+                roundRect(W - pad - 42, 9, 42, barH, 10);
+                hud.fillStyle = '#112940';
+                hud.fill();
+                hud.fillStyle = sfx.muted ? '#EF4444' : '#FACC15';
+                hud.font = '700 13px Inter, sans-serif';
+                hud.fillText(sfx.muted ? 'OFF' : '♪', W - pad - 21, 31);
+                regHit('btn_mute', W - pad - 42, 9, 42, barH, () => {
+                    sfx.toggle();
+                    if (!sfx.muted) {
+                        sfx.init();
+                        sfx.click();
+                    }
+                });
+
+                if (state.bannerTimer > 0) {
+                    const bw = Math.min(460, W - 24);
+                    const bx = (W - bw) / 2;
+                    const by = 74;
+                    roundRect(bx, by, bw, 66, 14);
+                    hud.fillStyle = 'rgba(6, 18, 30, 0.92)';
+                    hud.fill();
+                    hud.strokeStyle = th.accent;
+                    hud.lineWidth = 1.5;
+                    hud.stroke();
+
+                    hud.textAlign = 'center';
+                    hud.fillStyle = '#FACC15';
+                    hud.font = '800 12px Inter, sans-serif';
+                    hud.fillText(`3D ТРАССА #${state.levelNum} — ОСОБЕННОСТИ ЭТАПА`, W / 2, by + 18);
+
+                    hud.fillStyle = '#E2E8F0';
+                    hud.font = '600 11px Inter, sans-serif';
+                    hud.fillText(`Поле: ${state.fieldRule.title} — ${state.fieldRule.desc}`, W / 2, by + 37);
+                    hud.fillText(`Удар: ${state.strokeRule.title} — ${state.strokeRule.desc}`, W / 2, by + 53);
+                }
+            }
+
+            // =========================================================
+            // 12. POINTER SLINGSHOT, IMPULSE & CAMERA ORBIT
+            // =========================================================
+            function getAimLaunchVelocity() {
+                const baseY = state.ball.onUpperDeck ? DECK_Y : 0;
+                const p0 = screenToGroundPlane(state.aimStartScreen.x, state.aimStartScreen.y, baseY);
+                const p1 = screenToGroundPlane(state.aimCurrScreen.x, state.aimCurrScreen.y, baseY);
+
+                const dx = p1.x - p0.x;
+                const dz = p1.z - p0.z;
+                const dist = Math.hypot(dx, dz);
+                const maxPull = 12.0;
+                const clamped = Math.min(maxPull, dist);
+                const ratio = clamped / maxPull;
+                const maxSpeed = 40;
+
+                const dirSign = state.strokeRule.directAim ? 1 : -1;
+                const nx = dist > 0.001 ? dx / dist : 0;
+                const nz = dist > 0.001 ? dz / dist : 0;
+
+                return {
+                    vx: nx * clamped * (maxSpeed / maxPull) * dirSign,
+                    vz: nz * clamped * (maxSpeed / maxPull) * dirSign,
+                    power: clamped,
+                    ratio
+                };
+            }
+
+            glCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+            glCanvas.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                sfx.init();
+
+                const rect = glCanvas.getBoundingClientRect();
+                const sx = e.clientX - rect.left;
+                const sy = e.clientY - rect.top;
+
+                if (e.button === 2) {
+                    state.camDragging = true;
+                    state.camDragLastX = sx;
+                    return;
+                }
+
+                for (let i = state.hitboxes.length - 1; i >= 0; i--) {
+                    const hb = state.hitboxes[i];
+                    if (sx >= hb.x && sx <= hb.x + hb.w && sy >= hb.y && sy <= hb.y + hb.h) {
+                        hb.fn();
+                        return;
+                    }
+                }
+
+                if (state.levelCleared) return;
+
+                const b = state.ball;
+                const baseY = b.onUpperDeck ? DECK_Y : 0;
+
+                if (!b.atRest && state.strokeRule.airDash && !b.dashUsed) {
+                    const wp = screenToGroundPlane(sx, sy, baseY);
+                    const dx = wp.x - b.x;
+                    const dz = wp.z - b.z;
+                    const d = Math.hypot(dx, dz) || 1;
+                    b.vx = (dx / d) * 26;
+                    b.vz = (dz / d) * 26;
+                    b.dashUsed = true;
+                    sfx.dash();
+                    spawnParticles3D(b.x, b.y, b.z, '#38BDF8', 16);
+                    addFloater(b.x, b.y + 1.4, b.z, 'ИМПУЛЬС!', '#38BDF8');
+                    return;
+                }
+
+                if (b.atRest) {
+                    state.aiming = true;
+                    state.aimStartScreen = { x: sx, y: sy };
+                    state.aimCurrScreen = { x: sx, y: sy };
+                }
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                const rect = glCanvas.getBoundingClientRect();
+                const sx = e.clientX - rect.left;
+                const sy = e.clientY - rect.top;
+
+                if (state.camDragging) {
+                    const dx = sx - state.camDragLastX;
+                    state.camDragLastX = sx;
+                    state.camYaw -= dx * 0.008;
+                    return;
+                }
+
+                if (!state.aiming) return;
+                state.aimCurrScreen = { x: sx, y: sy };
+            });
+
+            window.addEventListener('pointerup', () => {
+                if (state.camDragging) {
+                    state.camDragging = false;
+                }
+                if (!state.aiming) return;
+                state.aiming = false;
+
+                const b = state.ball;
+                if (!b.atRest || state.levelCleared) return;
+
+                const vec = getAimLaunchVelocity();
+                if (vec.power >= 0.65) {
+                    b.vx = vec.vx;
+                    b.vz = vec.vz;
+                    b.atRest = false;
+                    b.restTimer = 0;
+                    b.dashUsed = false;
+                    state.strokesThisHole += 1;
+                    state.totalStrokes += 1;
+                    saveProgress();
+                    sfx.putt(vec.ratio);
+                    spawnParticles3D(b.x, b.y, b.z, '#FFFFFF', 10);
+                }
+            });
+
+            // =========================================================
+            // 13. MAIN ANIMATION LOOP
+            // =========================================================
+            function loop(ts) {
+                if (!state.lastTs) state.lastTs = ts;
+                const dt = Math.min(0.05, (ts - state.lastTs) / 1000);
+                state.lastTs = ts;
+
+                update(dt);
+                renderer.render(scene, camera);
+                renderHUD();
+
+                requestAnimationFrame(loop);
+            }
+
+            window.onload = () => requestAnimationFrame(loop);
+        })();
+    </script>
+</body>
+</html>
