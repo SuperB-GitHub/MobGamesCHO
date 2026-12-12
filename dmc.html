@@ -132,123 +132,183 @@
     </header>
 
     <!-- Main 3-Column Workspace (Desktop) / Tabbed Single-View (Mobile <= 900px) -->
-    <div class="flex-1 flex overflow-hidden relative">
-      
-      <!-- LEFT SIDEBAR: Image Upload, Format (A5-A0), Detail & Color Settings -->
-      <aside id="left-sidebar" class="hidden min-[901px]:flex w-full min-[901px]:w-80 bg-white border-r border-slate-200 flex-col h-full overflow-y-auto shrink-0 z-10">
-        <div class="p-4 space-y-5 pb-8">
+    <div class="flex-1 flex overflow-hidden relative min-h-0">
+
+      <!-- LEFT SIDEBAR: Upload, Paper Format (A5-A0 / Canvas), Detail & Palette Settings -->
+      <aside id="left-sidebar" class="hidden min-[901px]:flex w-full min-[901px]:w-80 xl:w-88 bg-white border-r border-slate-200 flex-col h-full shrink-0 z-10 overflow-hidden">
+        <div class="flex-1 overflow-y-auto p-4 space-y-5 pb-8">
           
-          <!-- 1. Image Upload Section -->
-          <section>
-            <div class="flex items-center justify-between mb-2">
+          <!-- 1. Photo Upload & Fit Section -->
+          <section class="space-y-3">
+            <div class="flex items-center justify-between">
               <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <i data-lucide="upload-cloud" class="w-3.5 h-3.5 text-indigo-500"></i>
+                <i data-lucide="image-plus" class="w-3.5 h-3.5 text-indigo-500"></i>
                 1. Изображение
               </h2>
-              <button onclick="loadSampleArtwork()" class="text-xs font-medium text-indigo-600 hover:text-indigo-800 underline py-1 px-2 cursor-pointer">
+              <button onclick="loadSampleArtwork()" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer">
                 Пример фото
               </button>
             </div>
 
-            <div id="drop-zone" class="border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/30 rounded-xl p-3.5 text-center transition-all cursor-pointer relative group">
-              <input type="file" id="file-input" accept="image/png, image/jpeg, image/webp" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-              <div class="flex items-center gap-3 text-left">
-                <div class="w-12 h-12 rounded-lg bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center shadow-2xs">
-                  <img id="thumb-preview" alt="Превью" class="w-full h-full object-cover" />
-                </div>
-                <div class="min-w-0 flex-1">
-                  <p class="text-xs font-semibold text-slate-700 group-hover:text-indigo-700 truncate" id="file-name-label">Загрузить фото (JPG, PNG)</p>
-                  <p class="text-[11px] text-slate-400 mt-0.5">Нажмите для выбора из галереи</p>
-                </div>
+            <!-- Drag & Drop / File Input Zone -->
+            <label id="drop-zone" for="file-input" class="flex items-center gap-3 p-3 rounded-2xl border-2 border-dashed border-slate-300 hover:border-indigo-500 hover:bg-indigo-50/40 transition-all cursor-pointer">
+              <img id="thumb-preview" src="https://placehold.co/64x64/e2e8f0/64748b?text=IMG" alt="Превью" class="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-100" />
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold text-slate-800">Загрузить фото</div>
+                <div id="file-name-label" class="text-[11px] text-slate-500 truncate mt-0.5">Нажмите или перетащите файл</div>
+                <div class="text-[10px] text-indigo-600 font-semibold mt-1">JPG, PNG, WebP</div>
               </div>
-            </div>
+              <input id="file-input" type="file" accept="image/*" class="hidden" />
+            </label>
 
-            <!-- Fit mode toggle -->
-            <div class="mt-2.5 grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <!-- Image Fit Mode (Cover vs Contain) -->
+            <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
               <button id="fit-cover" onclick="setFitMode('cover')" class="touch-btn py-1.5 px-2 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer">
-                Заполнить (Обрезка)
+                Заполнить лист
               </button>
               <button id="fit-contain" onclick="setFitMode('contain')" class="touch-btn py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer">
                 Вписать целиком
               </button>
             </div>
+
+            <!-- Margin Fill Option when 'Contain' is selected -->
+            <div id="contain-bg-options" class="hidden bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 space-y-1.5">
+              <div class="text-[11px] font-semibold text-slate-600">Поля вокруг фото:</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button id="bg-empty" onclick="setContainBgMode('empty')" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white shadow-2xs transition-all cursor-pointer">
+                  Пустой лист (без страз)
+                </button>
+                <button id="bg-white" onclick="setContainBgMode('white')" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 hover:text-slate-900 transition-all cursor-pointer">
+                  Белые стразы (B5200)
+                </button>
+              </div>
+            </div>
           </section>
 
           <hr class="border-slate-100" />
 
-          <!-- 2. Paper Format & Drill Type -->
-          <section>
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 mb-2.5">
-              <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-indigo-500"></i>
-              2. Формат и размер страз
-            </h2>
+          <!-- 2. Format Selection Section (A5 - A0 & Classic Canvas Sizes) -->
+          <section class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-indigo-500"></i>
+                2. Формат и размер
+              </h2>
+              <span id="phys-cm-badge" class="text-[11px] font-mono-code font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">21.0×29.7 см</span>
+            </div>
 
-            <!-- Paper Format Buttons A5 - A0 -->
-            <div class="grid grid-cols-3 gap-2 mb-2.5">
-              <button onclick="setPaperFormat('A5')" data-format="A5" class="fmt-btn touch-btn py-2 px-2.5 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+            <!-- Format Category Switcher: Standard Paper A5-A0 vs Classic Canvas cm -->
+            <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+              <button id="cat-paper" onclick="setFormatCategory('paper')" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer">
+                Листы A5–A0
+              </button>
+              <button id="cat-canvas" onclick="setFormatCategory('canvas')" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer">
+                Холсты (см)
+              </button>
+            </div>
+
+            <!-- Paper Formats Grid (A5-A0) -->
+            <div id="grid-paper-formats" class="grid grid-cols-3 gap-1.5">
+              <button onclick="setPaperFormat('A5')" data-format="A5" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
                 <div class="text-xs font-bold text-slate-800">A5</div>
                 <div class="text-[10px] text-slate-400">14.8×21 см</div>
               </button>
-              <button onclick="setPaperFormat('A4')" data-format="A4" class="fmt-btn touch-btn py-2 px-2.5 rounded-xl border text-left transition-all cursor-pointer border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600">
+              <button onclick="setPaperFormat('A4')" data-format="A4" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600">
                 <div class="text-xs font-bold text-indigo-700">A4</div>
                 <div class="text-[10px] text-indigo-500">21×29.7 см</div>
               </button>
-              <button onclick="setPaperFormat('A3')" data-format="A3" class="fmt-btn touch-btn py-2 px-2.5 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+              <button onclick="setPaperFormat('A3')" data-format="A3" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
                 <div class="text-xs font-bold text-slate-800">A3</div>
                 <div class="text-[10px] text-slate-400">29.7×42 см</div>
               </button>
-              <button onclick="setPaperFormat('A2')" data-format="A2" class="fmt-btn touch-btn py-2 px-2.5 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+              <button onclick="setPaperFormat('A2')" data-format="A2" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
                 <div class="text-xs font-bold text-slate-800">A2</div>
                 <div class="text-[10px] text-slate-400">42×59.4 см</div>
               </button>
-              <button onclick="setPaperFormat('A1')" data-format="A1" class="fmt-btn touch-btn py-2 px-2.5 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+              <button onclick="setPaperFormat('A1')" data-format="A1" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
                 <div class="text-xs font-bold text-slate-800">A1</div>
                 <div class="text-[10px] text-slate-400">59.4×84 см</div>
               </button>
-              <button onclick="setPaperFormat('A0')" data-format="A0" class="fmt-btn touch-btn py-2 px-2.5 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+              <button onclick="setPaperFormat('A0')" data-format="A0" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
                 <div class="text-xs font-bold text-slate-800">A0</div>
                 <div class="text-[10px] text-slate-400">84×119 см</div>
               </button>
             </div>
 
+            <!-- Classic Mosaic Canvas Sizes Grid (20x30 .. 60x80 cm) -->
+            <div id="grid-canvas-formats" class="hidden grid-cols-3 gap-1.5">
+              <button onclick="setPaperFormat('20x30')" data-format="20x30" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+                <div class="text-xs font-bold text-slate-800">20×30</div>
+                <div class="text-[10px] text-slate-400">Мини холст</div>
+              </button>
+              <button onclick="setPaperFormat('30x40')" data-format="30x40" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+                <div class="text-xs font-bold text-slate-800">30×40</div>
+                <div class="text-[10px] text-slate-400">Стандарт</div>
+              </button>
+              <button onclick="setPaperFormat('40x50')" data-format="40x50" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+                <div class="text-xs font-bold text-slate-800">40×50</div>
+                <div class="text-[10px] text-slate-400">Популярный</div>
+              </button>
+              <button onclick="setPaperFormat('40x60')" data-format="40x60" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+                <div class="text-xs font-bold text-slate-800">40×60</div>
+                <div class="text-[10px] text-slate-400">Панорамный</div>
+              </button>
+              <button onclick="setPaperFormat('50x70')" data-format="50x70" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+                <div class="text-xs font-bold text-slate-800">50×70</div>
+                <div class="text-[10px] text-slate-400">Большой</div>
+              </button>
+              <button onclick="setPaperFormat('60x80')" data-format="60x80" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
+                <div class="text-xs font-bold text-slate-800">60×80</div>
+                <div class="text-[10px] text-slate-400">Картина</div>
+              </button>
+            </div>
+
             <!-- Orientation -->
-            <div class="grid grid-cols-2 gap-2 mb-2.5">
-              <button id="orient-portrait" onclick="setOrientation('portrait')" class="touch-btn py-2 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
-                <i data-lucide="rectangle-vertical" class="w-4 h-4"></i>
-                <span>Книжная</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="orient-portrait" onclick="setOrientation('portrait')" class="touch-btn py-1.5 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                <i data-lucide="rectangle-vertical" class="w-3.5 h-3.5"></i>
+                <span>Вертикально</span>
               </button>
-              <button id="orient-landscape" onclick="setOrientation('landscape')" class="touch-btn py-2 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
-                <i data-lucide="rectangle-horizontal" class="w-4 h-4"></i>
-                <span>Альбомная</span>
-              </button>
-            </div>
-
-            <!-- Drill Shape & Pitch -->
-            <div class="grid grid-cols-2 gap-2">
-              <button id="drill-square" onclick="setDrillShape('square')" class="touch-btn py-2 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-left cursor-pointer">
-                <div class="text-xs font-bold flex items-center gap-1.5">
-                  <span class="inline-block w-2.5 h-2.5 bg-indigo-600 rounded-[2px]"></span> Квадратные
-                </div>
-                <div class="text-[10px] opacity-80 mt-0.5">2.5 × 2.5 мм</div>
-              </button>
-              <button id="drill-round" onclick="setDrillShape('round')" class="touch-btn py-2 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-left cursor-pointer">
-                <div class="text-xs font-bold flex items-center gap-1.5">
-                  <span class="inline-block w-2.5 h-2.5 bg-slate-500 rounded-full"></span> Круглые
-                </div>
-                <div class="text-[10px] opacity-80 mt-0.5">2.8 × 2.8 мм</div>
+              <button id="orient-landscape" onclick="setOrientation('landscape')" class="touch-btn py-1.5 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                <i data-lucide="rectangle-horizontal" class="w-3.5 h-3.5"></i>
+                <span>Горизонтально</span>
               </button>
             </div>
 
-            <!-- Computed Grid Dimensions Pill -->
-            <div class="mt-3 bg-slate-900 text-white rounded-xl p-3 flex items-center justify-between">
-              <div>
-                <div class="text-[10px] text-slate-400 uppercase font-semibold">Сетка (<span id="phys-cm-badge">21.0×29.5 см</span>)</div>
-                <div id="grid-size-badge" class="text-sm font-bold font-mono-code text-indigo-300">84 × 118 страз</div>
+            <!-- Frame Margin Padding (Empty drill rows around image for framing) -->
+            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-slate-700 flex items-center gap-1">
+                  <i data-lucide="frame" class="w-3.5 h-3.5 text-indigo-500"></i>
+                  Отступ под рамку (по краям)
+                </span>
+                <span id="frame-margin-badge" class="text-[10px] font-mono-code font-bold text-indigo-600">0 страз</span>
               </div>
-              <div class="text-right">
-                <div class="text-[10px] text-slate-400 uppercase font-semibold">Всего страз</div>
-                <div id="total-drills-badge" class="text-sm font-bold font-mono-code text-emerald-400">9 912 шт.</div>
+              <div class="grid grid-cols-5 gap-1">
+                <button onclick="setFrameMargin(0)" data-margin="0" class="margin-btn py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white cursor-pointer">0</button>
+                <button onclick="setFrameMargin(2)" data-margin="2" class="margin-btn py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600 hover:border-indigo-300 cursor-pointer">2</button>
+                <button onclick="setFrameMargin(4)" data-margin="4" class="margin-btn py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600 hover:border-indigo-300 cursor-pointer">4</button>
+                <button onclick="setFrameMargin(6)" data-margin="6" class="margin-btn py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600 hover:border-indigo-300 cursor-pointer">6</button>
+                <button onclick="setFrameMargin(8)" data-margin="8" class="margin-btn py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600 hover:border-indigo-300 cursor-pointer">8</button>
               </div>
+            </div>
+
+            <!-- Drill Shape -->
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="drill-square" onclick="setDrillShape('square')" class="py-2 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-left cursor-pointer">
+                <div class="text-xs font-bold">Квадратные</div>
+                <div class="text-[10px] opacity-80">2.5 × 2.5 мм (плотно)</div>
+              </button>
+              <button id="drill-round" onclick="setDrillShape('round')" class="py-2 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-left cursor-pointer">
+                <div class="text-xs font-bold">Круглые</div>
+                <div class="text-[10px] opacity-80">2.8 × 2.8 мм (блеск)</div>
+              </button>
+            </div>
+
+            <!-- Grid & Drill Summary Pill -->
+            <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/80 text-[11px]">
+              <span id="grid-size-badge" class="font-mono-code font-bold text-slate-700">84 × 118 клеток</span>
+              <span id="total-drills-badge" class="font-mono-code font-semibold text-indigo-600">9 912 шт.</span>
             </div>
           </section>
 
@@ -348,6 +408,9 @@
           </button>
           <button onclick="setTool('brush')" id="tool-brush" class="tool-btn touch-btn p-2 rounded-xl bg-indigo-600 text-white transition-all cursor-pointer shrink-0" title="Кисть (рисовать стразами)">
             <i data-lucide="paintbrush" class="w-4 h-4"></i>
+          </button>
+          <button onclick="setTool('eraser')" id="tool-eraser" class="tool-btn touch-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all cursor-pointer shrink-0" title="Ластик (убрать стразы / пустая клетка)">
+            <i data-lucide="eraser" class="w-4 h-4"></i>
           </button>
           <button onclick="setTool('fill')" id="tool-fill" class="tool-btn touch-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all cursor-pointer shrink-0" title="Заливка области">
             <i data-lucide="paint-bucket" class="w-4 h-4"></i>
@@ -691,32 +754,45 @@
 
     const DMC_MAP = Object.fromEntries(DMC_CATALOG.map(c => [c.code, c]));
 
-    // High-contrast distinct symbols for pattern charts (65 symbols)
+    // High-contrast distinct symbols for pattern charts (60 unique symbols)
     const SYMBOLS = [
-      "A", "B", "C", "D", "E", "F", "G", "H", "K", "L", "M", "N", "P", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
-      "1", "2", "3", "4", "5", "6", "7", "8", "9",
-      "★", "▲", "●", "■", "◆", "✚", "✖", "♥", "♠", "♣", "♦", "☀", "✿", "❄", "⚡", "☾", "⚓",
-      "△", "○", "□", "◇", "▽", "◁", "▷", "⬡", "⬢", "⊕", "⊗", "⊞", "⊠", "⌘", "❖", "✦", "✪"
+      "A", "B", "C", "D", "E", "F", "G", "H", "K", "L",
+      "M", "N", "P", "R", "S", "T", "U", "V", "W", "X",
+      "Y", "Z", "2", "3", "4", "5", "6", "7", "8", "9",
+      "▲", "■", "●", "◆", "★", "✚", "✖", "❖", "✿", "♠",
+      "♣", "♥", "♦", "☀", "☁", "☂", "☃", "♪", "⚡", "⚓",
+      "⚙", "⚖", "✉", "✂", "✈", "✎", "✓", "✪", "❂", "❁"
     ];
 
-    // Paper Formats in mm (Width x Height in Portrait)
+    // Paper Formats & Classic Canvas Formats in mm (Width x Height in Portrait)
     const PAPER_FORMATS = {
       A5: { w: 148, h: 210, label: "A5" },
       A4: { w: 210, h: 297, label: "A4" },
       A3: { w: 297, h: 420, label: "A3" },
       A2: { w: 420, h: 594, label: "A2" },
       A1: { w: 594, h: 841, label: "A1" },
-      A0: { w: 841, h: 1189, label: "A0" }
+      A0: { w: 841, h: 1189, label: "A0" },
+      "20x30": { w: 200, h: 300, label: "20×30 см" },
+      "30x40": { w: 300, h: 400, label: "30×40 см" },
+      "40x50": { w: 400, h: 500, label: "40×50 см" },
+      "40x60": { w: 400, h: 600, label: "40×60 см" },
+      "50x70": { w: 500, h: 700, label: "50×70 см" },
+      "60x80": { w: 600, h: 800, label: "60×80 см" }
     };
 
     // =========================================================================
     // 2. APPLICATION STATE
     // =========================================================================
+    const EMPTY_CELL = 65535; // Sentinel value in Uint16Array for empty/unfilled canvas cell
+
     const state = {
       sourceImage: null,
       fileName: "Пример_Пейзаж.png",
       fitMode: "cover", // 'cover' | 'contain'
+      containBgMode: "empty", // 'empty' | 'white'
+      formatCategory: "paper", // 'paper' | 'canvas'
       paperFormat: "A4",
+      frameMargin: 0, // empty drill rows around all 4 edges for framing
       orientation: "portrait", // 'portrait' | 'landscape'
       drillShape: "square", // 'square' (2.5mm) | 'round' (2.8mm)
       detailScale: 100, // percentage
@@ -728,34 +804,31 @@
       // Computed Pattern Data
       cols: 84,
       rows: 118,
-      grid: [], // Uint16Array or Array of palette indices (0..palette.length-1)
+      grid: [], // Uint16Array of palette indices (0..palette.length-1) or EMPTY_CELL (65535)
       palette: [], // Array of { dmc: DMCObject, symbol: string }
       activePaletteIndex: 0,
 
-      // View & Viewport
+      // Editor Tool & Viewport State
+      tool: "brush", // 'pan' | 'brush' | 'eraser' | 'fill' | 'replace' | 'picker'
+      brushSize: 1,
       viewMode: "drills", // 'drills' | 'symbols' | 'original'
       showGridLines: true,
-      mobileTab: "canvas",
       zoom: 1,
       panX: 0,
       panY: 0,
-
-      // Editing Tools
-      tool: "brush", // 'brush' | 'fill' | 'replace' | 'picker' | 'pan'
-      brushSize: 1,
-      isDrawing: false,
       isPanning: false,
+      isDrawing: false,
       spacePressed: false,
       lastPanPos: { x: 0, y: 0 },
       hoverCell: null,
-      activeTouchId: null,
       touchStartTimer: null,
+      mobileTab: "canvas",
 
-      // Undo / Redo Stacks
+      // Undo/Redo History
       undoStack: [],
       redoStack: [],
 
-      // Modal mode
+      // DMC Modal State
       dmcModalMode: "add", // 'add' | 'swap'
       swapTargetPaletteIdx: null
     };
@@ -764,183 +837,141 @@
       return window.innerWidth <= 900;
     }
 
-    // =========================================================================
-    // 3. UI HELPERS & TOAST NOTIFICATIONS
-    // =========================================================================
     function showToast(message, type = "info") {
       const container = document.getElementById("toast-container");
-      const toast = document.createElement("div");
-      const colors = {
-        info: "bg-slate-900 text-white border-slate-700",
-        success: "bg-emerald-700 text-white border-emerald-600",
-        warn: "bg-amber-600 text-white border-amber-500"
-      };
-      toast.className = `px-4 py-2.5 rounded-xl shadow-lg border text-xs font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
-      toast.innerHTML = `<span>${message}</span>`;
-      container.appendChild(toast);
-
-      requestAnimationFrame(() => {
-        toast.classList.remove("translate-y-2", "opacity-0");
-      });
-
+      const el = document.createElement("div");
+      const bgClass = type === "success" ? "bg-emerald-700 text-white" : "bg-slate-900/95 text-white";
+      el.className = `${bgClass} px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all duration-300`;
+      el.textContent = message;
+      container.appendChild(el);
       setTimeout(() => {
-        toast.classList.add("opacity-0", "translate-y-2");
-        setTimeout(() => toast.remove(), 300);
-      }, 2800);
+        el.style.opacity = "0";
+        el.style.transform = "translateY(6px)";
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
     }
 
     // =========================================================================
-    // 4. SAMPLE IMAGE GENERATOR (Runs immediately on startup)
+    // 3. SAMPLE ARTWORK & IMAGE LOADING
     // =========================================================================
     function loadSampleArtwork() {
-      const off = document.createElement("canvas");
-      off.width = 600;
-      off.height = 840;
-      const ctx = off.getContext("2d");
+      const sampleCanvas = document.createElement("canvas");
+      sampleCanvas.width = 480;
+      sampleCanvas.height = 640;
+      const sCtx = sampleCanvas.getContext("2d");
 
-      // Sunset Mountain & Lake Landscape (great for testing vibrant DMC colors)
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, 520);
-      skyGrad.addColorStop(0, "#1e1b4b");
-      skyGrad.addColorStop(0.32, "#6d28d9");
-      skyGrad.addColorStop(0.58, "#db2777");
-      skyGrad.addColorStop(0.8, "#f97316");
-      skyGrad.addColorStop(1, "#fde047");
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, 600, 520);
+      // Vibrant sunset sky gradient
+      const sky = sCtx.createLinearGradient(0, 0, 0, 420);
+      sky.addColorStop(0, "#1e1b4b");
+      sky.addColorStop(0.35, "#7e22ce");
+      sky.addColorStop(0.68, "#f43f5e");
+      sky.addColorStop(1, "#fbbf24");
+      sCtx.fillStyle = sky;
+      sCtx.fillRect(0, 0, 480, 420);
 
       // Glowing Sun
-      const sunGrad = ctx.createRadialGradient(300, 390, 15, 300, 390, 130);
-      sunGrad.addColorStop(0, "#ffffff");
-      sunGrad.addColorStop(0.35, "#fef08a");
-      sunGrad.addColorStop(0.7, "rgba(251, 146, 60, 0.45)");
-      sunGrad.addColorStop(1, "rgba(251, 146, 60, 0)");
-      ctx.fillStyle = sunGrad;
-      ctx.beginPath();
-      ctx.arc(300, 390, 130, 0, Math.PI * 2);
-      ctx.fill();
+      sCtx.fillStyle = "#fef08a";
+      sCtx.beginPath();
+      sCtx.arc(240, 275, 68, 0, Math.PI * 2);
+      sCtx.fill();
 
-      // Distant Mountains
-      ctx.fillStyle = "#4c1d95";
-      ctx.beginPath();
-      ctx.moveTo(0, 480);
-      ctx.lineTo(110, 330);
-      ctx.lineTo(230, 440);
-      ctx.lineTo(360, 300);
-      ctx.lineTo(490, 420);
-      ctx.lineTo(600, 340);
-      ctx.lineTo(600, 520);
-      ctx.lineTo(0, 520);
-      ctx.closePath();
-      ctx.fill();
+      // Distant mountains
+      sCtx.fillStyle = "#311042";
+      sCtx.beginPath();
+      sCtx.moveTo(0, 380);
+      sCtx.lineTo(130, 245);
+      sCtx.lineTo(255, 355);
+      sCtx.lineTo(370, 230);
+      sCtx.lineTo(480, 365);
+      sCtx.lineTo(480, 420);
+      sCtx.lineTo(0, 420);
+      sCtx.closePath();
+      sCtx.fill();
 
-      // Snow/Sunset highlights on peaks
-      ctx.fillStyle = "#f472b6";
-      ctx.beginPath();
-      ctx.moveTo(360, 300);
-      ctx.lineTo(325, 345);
-      ctx.lineTo(355, 340);
-      ctx.lineTo(380, 365);
-      ctx.lineTo(410, 355);
-      ctx.closePath();
-      ctx.fill();
-
-      // Midground Hills
-      ctx.fillStyle = "#1e293b";
-      ctx.beginPath();
-      ctx.moveTo(0, 520);
-      ctx.lineTo(0, 440);
-      ctx.quadraticCurveTo(180, 390, 340, 490);
-      ctx.quadraticCurveTo(480, 420, 600, 460);
-      ctx.lineTo(600, 520);
-      ctx.closePath();
-      ctx.fill();
-
-      // Lake Reflection
-      const lakeGrad = ctx.createLinearGradient(0, 520, 0, 840);
-      lakeGrad.addColorStop(0, "#f59e0b");
-      lakeGrad.addColorStop(0.25, "#be185d");
-      lakeGrad.addColorStop(0.6, "#312e81");
-      lakeGrad.addColorStop(1, "#0f172a");
-      ctx.fillStyle = lakeGrad;
-      ctx.fillRect(0, 520, 600, 320);
+      // Foreground lake reflection
+      const water = sCtx.createLinearGradient(0, 420, 0, 640);
+      water.addColorStop(0, "#fb923c");
+      water.addColorStop(0.45, "#be185d");
+      water.addColorStop(1, "#1e1b4b");
+      sCtx.fillStyle = water;
+      sCtx.fillRect(0, 420, 480, 220);
 
       // Sun shimmer on water
-      ctx.fillStyle = "rgba(254, 240, 138, 0.75)";
-      for (let i = 0; i < 18; i++) {
-        const y = 528 + i * 14;
-        const w = Math.max(12, 130 - i * 6);
-        ctx.fillRect(300 - w / 2 + Math.sin(i) * 8, y, w, 4);
+      sCtx.fillStyle = "rgba(254, 240, 138, 0.65)";
+      for (let y = 430; y < 620; y += 16) {
+        const w = Math.max(18, 95 - (y - 430) * 0.4);
+        sCtx.fillRect(240 - w / 2, y, w, 6);
       }
 
-      // Foreground Pine Trees Silhouette
-      ctx.fillStyle = "#090d16";
-      const drawPine = (x, baseY, h, w) => {
-        for (let tier = 0; tier < 4; tier++) {
-          const ty = baseY - h * (0.25 + tier * 0.2);
-          const tw = w * (1 - tier * 0.2);
-          ctx.beginPath();
-          ctx.moveTo(x, ty - h * 0.35);
-          ctx.lineTo(x - tw / 2, ty);
-          ctx.lineTo(x + tw / 2, ty);
-          ctx.closePath();
-          ctx.fill();
+      // Pine silhouettes on left & right
+      sCtx.fillStyle = "#0f172a";
+      const drawTree = (tx, ty, scale) => {
+        for (let i = 0; i < 4; i++) {
+          sCtx.beginPath();
+          sCtx.moveTo(tx, ty - (i + 1) * 32 * scale);
+          sCtx.lineTo(tx - (42 - i * 6) * scale, ty - i * 24 * scale);
+          sCtx.lineTo(tx + (42 - i * 6) * scale, ty - i * 24 * scale);
+          sCtx.closePath();
+          sCtx.fill();
         }
-        ctx.fillRect(x - 4, baseY - h * 0.25, 8, h * 0.25);
       };
-      drawPine(55, 840, 260, 95);
-      drawPine(125, 840, 190, 75);
-      drawPine(540, 840, 280, 105);
-      drawPine(475, 840, 200, 75);
+      drawTree(55, 465, 1.15);
+      drawTree(115, 455, 0.85);
+      drawTree(425, 470, 1.2);
+      drawTree(365, 455, 0.8);
 
       const img = new Image();
       img.onload = () => {
         state.sourceImage = img;
-        state.fileName = "Закат_в_горах_пример.png";
+        state.fileName = "Закат_в_Горах_Пример.png";
+        document.getElementById("thumb-preview").src = sampleCanvas.toDataURL();
         document.getElementById("file-name-label").textContent = state.fileName;
-        document.getElementById("thumb-preview").src = off.toDataURL();
         regeneratePattern(true);
-        if (isMobileViewport()) setMobileTab("canvas");
       };
-      img.src = off.toDataURL();
+      img.src = sampleCanvas.toDataURL();
     }
 
-    // =========================================================================
-    // 5. IMAGE UPLOAD & DRAG-AND-DROP
-    // =========================================================================
     function handleImageFile(file) {
       if (!file || !file.type.startsWith("image/")) {
-        showToast("Пожалуйста, выберите изображение (JPG, PNG, WebP)", "warn");
+        showToast("Пожалуйста, выберите файл изображения (JPG, PNG, WebP)");
         return;
       }
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
           state.sourceImage = img;
           state.fileName = file.name;
+          document.getElementById("thumb-preview").src = ev.target.result;
           document.getElementById("file-name-label").textContent = file.name;
-          document.getElementById("thumb-preview").src = e.target.result;
           regeneratePattern(true);
           if (isMobileViewport()) setMobileTab("canvas");
-          showToast(`Изображение «${file.name}» загружено`, "success");
+          showToast(`Загружено: ${file.name}`, "success");
         };
-        img.src = e.target.result;
+        img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
     }
 
     // =========================================================================
-    // 6. PATTERN QUANTIZATION & CIELAB DMC MATCHING ENGINE
+    // 4. GRID DIMENSIONS & QUANTIZATION ENGINE (CIELAB + FLOYD-STEINBERG)
     // =========================================================================
     function computeGridDimensions() {
-      const fmt = PAPER_FORMATS[state.paperFormat];
+      const fmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.A4;
       const physW = state.orientation === "portrait" ? fmt.w : fmt.h;
       const physH = state.orientation === "portrait" ? fmt.h : fmt.w;
-      const pitch = state.drillShape === "square" ? 2.5 : 2.8; // mm per drill
+      const pitch = state.drillShape === "square" ? 2.5 : 2.8;
       const scale = state.detailScale / 100;
 
-      const cols = Math.max(16, Math.round((physW / pitch) * scale));
-      const rows = Math.max(16, Math.round((physH / pitch) * scale));
+      // Cap maximum grid cells at 320 per side for smooth mobile & desktop performance
+      const rawCols = Math.max(16, Math.round((physW / pitch) * scale));
+      const rawRows = Math.max(16, Math.round((physH / pitch) * scale));
+      const maxDim = Math.max(rawCols, rawRows);
+      const capFactor = maxDim > 320 ? 320 / maxDim : 1;
+
+      const cols = Math.max(16, Math.round(rawCols * capFactor));
+      const rows = Math.max(16, Math.round(rawRows * capFactor));
+
       state.cols = cols;
       state.rows = rows;
 
@@ -949,8 +980,10 @@
       const cmBadge = document.getElementById("phys-cm-badge");
       if (cmBadge) cmBadge.textContent = `${cmW}×${cmH} см`;
 
-      document.getElementById("grid-size-badge").textContent = `${cols} × ${rows} страз`;
-      document.getElementById("total-drills-badge").textContent = `${(cols * rows).toLocaleString("ru-RU")} шт.`;
+      const gridBadge = document.getElementById("grid-size-badge");
+      if (gridBadge) gridBadge.textContent = `${cols} × ${rows} клеток`;
+      const drillsBadge = document.getElementById("total-drills-badge");
+      if (drillsBadge) drillsBadge.textContent = `${(cols * rows).toLocaleString("ru-RU")} шт.`;
     }
 
     function regeneratePattern(resetViewport = false) {
@@ -958,22 +991,25 @@
       computeGridDimensions();
 
       const { cols, rows } = state;
+      const m = Math.min(state.frameMargin, Math.floor(Math.min(cols, rows) / 4));
+      const innerCols = Math.max(8, cols - m * 2);
+      const innerRows = Math.max(8, rows - m * 2);
+
       const offCanvas = document.createElement("canvas");
-      offCanvas.width = cols;
-      offCanvas.height = rows;
+      offCanvas.width = innerCols;
+      offCanvas.height = innerRows;
       const ctx = offCanvas.getContext("2d");
 
-      // White background for 'contain' mode
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, cols, rows);
+      // Clear transparent so we can detect empty margin cells in 'contain' mode
+      ctx.clearRect(0, 0, innerCols, innerRows);
 
       const imgW = state.sourceImage.width;
       const imgH = state.sourceImage.height;
-      const targetRatio = cols / rows;
+      const targetRatio = innerCols / innerRows;
       const imgRatio = imgW / imgH;
 
       let sx = 0, sy = 0, sw = imgW, sh = imgH;
-      let dx = 0, dy = 0, dw = cols, dh = rows;
+      let dx = 0, dy = 0, dw = innerCols, dh = innerRows;
 
       if (state.fitMode === "cover") {
         if (imgRatio > targetRatio) {
@@ -985,11 +1021,11 @@
         }
       } else {
         if (imgRatio > targetRatio) {
-          dh = cols / imgRatio;
-          dy = (rows - dh) / 2;
+          dh = innerCols / imgRatio;
+          dy = (innerRows - dh) / 2;
         } else {
-          dw = rows * imgRatio;
-          dx = (cols - dw) / 2;
+          dw = innerRows * imgRatio;
+          dx = (innerCols - dw) / 2;
         }
       }
 
@@ -997,7 +1033,7 @@
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(state.sourceImage, sx, sy, sw, sh, dx, dy, dw, dh);
 
-      const imgData = ctx.getImageData(0, 0, cols, rows);
+      const imgData = ctx.getImageData(0, 0, innerCols, innerRows);
       const data = imgData.data;
 
       // Apply Brightness & Contrast
@@ -1006,25 +1042,54 @@
 
       const totalPixels = cols * rows;
       const pixelsRgb = new Float32Array(totalPixels * 3);
+      const isEmptyMask = new Uint8Array(totalPixels);
+      const leaveMarginsEmpty = state.fitMode === "contain" && state.containBgMode === "empty";
 
-      for (let i = 0; i < totalPixels; i++) {
-        let r = data[i * 4];
-        let g = data[i * 4 + 1];
-        let b = data[i * 4 + 2];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const i = r * cols + c;
+          // Outer frame margin border is always kept empty (without drills)
+          if (r < m || r >= rows - m || c < m || c >= cols - m) {
+            isEmptyMask[i] = 1;
+            continue;
+          }
 
-        r = Math.min(255, Math.max(0, cFactor * (r + bAdj - 128) + 128));
-        g = Math.min(255, Math.max(0, cFactor * (g + bAdj - 128) + 128));
-        b = Math.min(255, Math.max(0, cFactor * (b + bAdj - 128) + 128));
+          const ir = r - m;
+          const ic = c - m;
+          const srcIdx = (ir * innerCols + ic) * 4;
+          const alpha = data[srcIdx + 3];
 
-        pixelsRgb[i * 3] = r;
-        pixelsRgb[i * 3 + 1] = g;
-        pixelsRgb[i * 3 + 2] = b;
+          if (alpha < 128) {
+            if (leaveMarginsEmpty) {
+              isEmptyMask[i] = 1;
+              continue;
+            } else {
+              pixelsRgb[i * 3] = 255;
+              pixelsRgb[i * 3 + 1] = 255;
+              pixelsRgb[i * 3 + 2] = 255;
+              continue;
+            }
+          }
+
+          let red = data[srcIdx];
+          let green = data[srcIdx + 1];
+          let blue = data[srcIdx + 2];
+
+          red = Math.min(255, Math.max(0, cFactor * (red + bAdj - 128) + 128));
+          green = Math.min(255, Math.max(0, cFactor * (green + bAdj - 128) + 128));
+          blue = Math.min(255, Math.max(0, cFactor * (blue + bAdj - 128) + 128));
+
+          pixelsRgb[i * 3] = red;
+          pixelsRgb[i * 3 + 1] = green;
+          pixelsRgb[i * 3 + 2] = blue;
+        }
       }
 
       // Step 1: Map sample pixels to nearest DMC colors to find top N dominant DMC colors
       const dmcVotes = new Map();
       const stride = totalPixels > 18000 ? 2 : 1; // speed optimization for huge A0 grids
       for (let i = 0; i < totalPixels; i += stride) {
+        if (isEmptyMask[i]) continue;
         const lab = rgbToLab(pixelsRgb[i * 3], pixelsRgb[i * 3 + 1], pixelsRgb[i * 3 + 2]);
         let bestIdx = 0;
         let bestDist = Infinity;
@@ -1044,7 +1109,6 @@
         .map(([idx]) => DMC_CATALOG[idx]);
 
       const selectedDmc = [];
-      // First pass: pick colors with minimum perceptual distance threshold so palette covers accents too
       const minDeltaSq = state.maxColors <= 12 ? 220 : state.maxColors <= 25 ? 110 : 45;
       for (const cand of sortedCandidates) {
         if (selectedDmc.length >= state.maxColors) break;
@@ -1053,7 +1117,6 @@
           selectedDmc.push(cand);
         }
       }
-      // Fill remaining slots up to maxColors with top remaining candidates
       for (const cand of sortedCandidates) {
         if (selectedDmc.length >= state.maxColors) break;
         if (!selectedDmc.includes(cand)) {
@@ -1077,7 +1140,6 @@
         const cr = Math.max(0, Math.min(255, Math.round(r)));
         const cg = Math.max(0, Math.min(255, Math.round(g)));
         const cb = Math.max(0, Math.min(255, Math.round(b)));
-        // Quantize key slightly for fast lookup
         const key = ((cr >> 1) << 14) | ((cg >> 1) << 7) | (cb >> 1);
         if (cache.has(key)) return cache.get(key);
 
@@ -1098,6 +1160,11 @@
       for (let y = 0; y < rows; y++) {
         for (let x = 0; x < cols; x++) {
           const idx = y * cols + x;
+          if (isEmptyMask[idx]) {
+            grid[idx] = EMPTY_CELL;
+            continue;
+          }
+
           const oldR = pixelsRgb[idx * 3];
           const oldG = pixelsRgb[idx * 3 + 1];
           const oldB = pixelsRgb[idx * 3 + 2];
@@ -1107,13 +1174,15 @@
 
           if (state.dithering) {
             const chosen = state.palette[palIdx].dmc.rgb;
-            const errR = (oldR - chosen.r) * 0.65; // damped FS dithering for cleaner mosaic clusters
+            const errR = (oldR - chosen.r) * 0.65;
             const errG = (oldG - chosen.g) * 0.65;
             const errB = (oldB - chosen.b) * 0.65;
 
             const distribute = (nx, ny, weight) => {
               if (nx >= 0 && nx < cols && ny >= 0 && ny < rows) {
-                const nIdx = (ny * cols + nx) * 3;
+                const nCell = ny * cols + nx;
+                if (isEmptyMask[nCell]) return;
+                const nIdx = nCell * 3;
                 pixelsRgb[nIdx] += errR * weight;
                 pixelsRgb[nIdx + 1] += errG * weight;
                 pixelsRgb[nIdx + 2] += errB * weight;
@@ -1142,7 +1211,7 @@
     }
 
     // =========================================================================
-    // 7. INTERACTIVE CANVAS RENDERING (Drills, Symbols, Original, Coordinates)
+    // 5. INTERACTIVE CANVAS RENDERING (Drills, Symbols, Original, Coordinates)
     // =========================================================================
     const canvas = document.getElementById("mosaic-canvas");
     const ctx = canvas.getContext("2d");
@@ -1207,30 +1276,38 @@
       const totalW = state.cols * cell;
       const totalH = state.rows * cell;
 
-      // Drop shadow & dark canvas backing board
+      // Drop shadow & backing board (light canvas sheet if margins or frame border are empty, dark board otherwise)
+      const hasEmptyCells = state.frameMargin > 0 || (state.fitMode === "contain" && state.containBgMode === "empty");
       ctx.save();
       ctx.shadowColor = "rgba(15, 23, 42, 0.28)";
       ctx.shadowBlur = 24;
       ctx.shadowOffsetY = 8;
-      ctx.fillStyle = state.viewMode === "symbols" ? "#ffffff" : "#1e293b";
+      ctx.fillStyle = state.viewMode === "symbols" ? "#ffffff" : (hasEmptyCells ? "#f8fafc" : "#1e293b");
       ctx.fillRect(state.panX, state.panY, totalW, totalH);
       ctx.restore();
 
       // Original image mode
       if (state.viewMode === "original" && state.sourceImage) {
+        const m = Math.min(state.frameMargin, Math.floor(Math.min(state.cols, state.rows) / 4));
+        const padPx = m * cell;
+        const innerX = state.panX + padPx;
+        const innerY = state.panY + padPx;
+        const innerW = Math.max(1, totalW - padPx * 2);
+        const innerH = Math.max(1, totalH - padPx * 2);
+
         ctx.save();
         ctx.beginPath();
-        ctx.rect(state.panX, state.panY, totalW, totalH);
+        ctx.rect(innerX, innerY, innerW, innerH);
         ctx.clip();
         ctx.fillStyle = "#ffffff";
-        ctx.fillRect(state.panX, state.panY, totalW, totalH);
+        ctx.fillRect(innerX, innerY, innerW, innerH);
 
         const imgW = state.sourceImage.width;
         const imgH = state.sourceImage.height;
-        const targetRatio = totalW / totalH;
+        const targetRatio = innerW / innerH;
         const imgRatio = imgW / imgH;
         let sx = 0, sy = 0, sw = imgW, sh = imgH;
-        let dx = state.panX, dy = state.panY, dw = totalW, dh = totalH;
+        let dx = innerX, dy = innerY, dw = innerW, dh = innerH;
 
         if (state.fitMode === "cover") {
           if (imgRatio > targetRatio) {
@@ -1242,15 +1319,25 @@
           }
         } else {
           if (imgRatio > targetRatio) {
-            dh = totalW / imgRatio;
-            dy = state.panY + (totalH - dh) / 2;
+            dh = innerW / imgRatio;
+            dy = innerY + (innerH - dh) / 2;
           } else {
-            dw = totalH * imgRatio;
-            dx = state.panX + (totalW - dw) / 2;
+            dw = innerH * imgRatio;
+            dx = innerX + (innerW - dw) / 2;
           }
         }
         ctx.drawImage(state.sourceImage, sx, sy, sw, sh, dx, dy, dw, dh);
         ctx.restore();
+
+        // Draw subtle dashed frame guide if margin > 0
+        if (m > 0) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(79, 70, 229, 0.5)";
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(innerX, innerY, innerW, innerH);
+          ctx.restore();
+        }
         return;
       }
 
@@ -1277,13 +1364,25 @@
         for (let c = startCol; c <= endCol; c++) {
           const x = state.panX + c * cell;
           const palIdx = state.grid[rowOffset + c];
+
+          if (palIdx === EMPTY_CELL) {
+            // Render subtle empty canvas cell without drill
+            ctx.fillStyle = isSymbolView ? "#ffffff" : "#f1f5f9";
+            ctx.fillRect(x, y, cell, cell);
+            if (cell >= 7) {
+              ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+              ctx.lineWidth = 0.6;
+              ctx.strokeRect(x, y, cell, cell);
+            }
+            continue;
+          }
+
           const item = state.palette[palIdx];
           if (!item) continue;
 
           const { hex, isDark } = item.dmc;
 
           if (isSymbolView) {
-            // Printable/Chart Cell
             ctx.fillStyle = hex;
             ctx.fillRect(x, y, cell, cell);
 
@@ -1298,7 +1397,6 @@
               ctx.fillText(item.symbol, x + cell / 2, y + cell / 2 + 0.5);
             }
           } else {
-            // Realistic Diamond Drill View
             if (isRound) {
               const cx = x + cell / 2;
               const cy = y + cell / 2;
@@ -1310,7 +1408,6 @@
               ctx.fill();
 
               if (cell >= 7) {
-                // Facet specular highlight
                 ctx.fillStyle = "rgba(255, 255, 255, 0.34)";
                 ctx.beginPath();
                 ctx.arc(cx - rad * 0.28, cy - rad * 0.28, rad * 0.26, 0, Math.PI * 2);
@@ -1321,14 +1418,12 @@
                 ctx.stroke();
               }
             } else {
-              // Square faceted diamond
               const gap = cell >= 6 ? 0.5 : 0;
               const size = cell - gap * 2;
               ctx.fillStyle = hex;
               ctx.fillRect(x + gap, y + gap, size, size);
 
               if (cell >= 8) {
-                // Top-left bevel highlight & bottom-right shadow
                 ctx.fillStyle = "rgba(255, 255, 255, 0.26)";
                 ctx.beginPath();
                 ctx.moveTo(x + gap, y + gap);
@@ -1358,7 +1453,7 @@
 
       // Bold 10x10 Grid Lines
       if (state.showGridLines && cell >= 5) {
-        ctx.strokeStyle = isSymbolView ? "rgba(79, 70, 229, 0.55)" : "rgba(255, 255, 255, 0.25)";
+        ctx.strokeStyle = (isSymbolView || hasEmptyCells) ? "rgba(79, 70, 229, 0.45)" : "rgba(255, 255, 255, 0.25)";
         ctx.lineWidth = 1.3;
         for (let c = 0; c <= state.cols; c += 10) {
           const gx = state.panX + c * cell;
@@ -1376,10 +1471,22 @@
         }
       }
 
+      // Dashed Frame Margin Guide Line around inner artwork
+      if (state.frameMargin > 0) {
+        const m = Math.min(state.frameMargin, Math.floor(Math.min(state.cols, state.rows) / 4));
+        const padPx = m * cell;
+        ctx.save();
+        ctx.strokeStyle = "rgba(79, 70, 229, 0.7)";
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(state.panX + padPx, state.panY + padPx, totalW - padPx * 2, totalH - padPx * 2);
+        ctx.restore();
+      }
+
       // Hover Brush Preview Outline
       if (state.hoverCell && state.tool !== "pan") {
         const { col, row } = state.hoverCell;
-        const radius = state.tool === "brush" ? Math.floor(state.brushSize / 2) : 0;
+        const radius = (state.tool === "brush" || state.tool === "eraser") ? Math.floor(state.brushSize / 2) : 0;
         const c0 = Math.max(0, col - radius);
         const r0 = Math.max(0, row - radius);
         const c1 = Math.min(state.cols - 1, col + radius);
@@ -1408,7 +1515,7 @@
     }
 
     // =========================================================================
-    // 8. MANUAL EDITING TOOLS, UNDO/REDO & MOUSE/TOUCH INTERACTIONS
+    // 6. MANUAL EDITING TOOLS, UNDO/REDO & MOUSE/TOUCH INTERACTIONS
     // =========================================================================
     const canvasWrapper = document.getElementById("canvas-wrapper");
 
@@ -1460,9 +1567,13 @@
       const { col, row } = cellPos;
       const targetIdx = row * state.cols + col;
       const currentPalIdx = state.grid[targetIdx];
-      const newPalIdx = state.activePaletteIndex;
+      const newPalIdx = state.tool === "eraser" ? EMPTY_CELL : state.activePaletteIndex;
 
       if (state.tool === "picker") {
+        if (currentPalIdx === EMPTY_CELL) {
+          showToast("Пустая клетка (без стразы)");
+          return;
+        }
         state.activePaletteIndex = currentPalIdx;
         updateActiveColorUI();
         updateDmcLegendUI();
@@ -1472,7 +1583,7 @@
         return;
       }
 
-      if (state.tool === "brush") {
+      if (state.tool === "brush" || state.tool === "eraser") {
         const radius = Math.floor(state.brushSize / 2);
         let changed = false;
         for (let r = row - radius; r <= row + radius; r++) {
@@ -1492,7 +1603,6 @@
       } else if (state.tool === "fill" && isInitialClick) {
         if (currentPalIdx === newPalIdx) return;
         pushUndoSnapshot();
-        // BFS Flood Fill
         const queue = [[col, row]];
         const visited = new Uint8Array(state.cols * state.rows);
         visited[targetIdx] = 1;
@@ -1532,7 +1642,7 @@
         }
         updateDmcLegendUI();
         renderCanvas();
-        showToast(`Заменено ${count} страз на DMC ${state.palette[newPalIdx].dmc.code}`, "success");
+        showToast(`Заменено ${count} клеток на DMC ${state.palette[newPalIdx].dmc.code}`, "success");
       }
     }
 
@@ -1555,7 +1665,7 @@
       if (e.button === 0) {
         const cellPos = getCellFromClientPos(e.clientX, e.clientY);
         if (cellPos) {
-          if (state.tool === "brush") {
+          if (state.tool === "brush" || state.tool === "eraser") {
             pushUndoSnapshot();
           }
           state.isDrawing = true;
@@ -1566,9 +1676,9 @@
 
     canvasWrapper.addEventListener("contextmenu", (e) => e.preventDefault());
 
-    // Touch Support for Mobile/Tablet (1-finger Pan OR Touch Precision Loupe + 2-finger Pinch/Pan)
+    // Touch Support for Mobile/Tablet
     let lastTouchDist = null;
-    const TOUCH_Y_OFFSET = 46; // Offset cursor slightly above thumb so user sees exact target cell
+    const TOUCH_Y_OFFSET = 46;
 
     function updateTouchLoupe(clientX, clientY, cellPos) {
       const loupe = document.getElementById("touch-loupe");
@@ -1587,7 +1697,7 @@
 
       const lCtx = lCanvas.getContext("2d");
       lCtx.clearRect(0, 0, 96, 96);
-      const radiusCells = 3; // 7x7 zoomed neighborhood
+      const radiusCells = 3;
       const subSize = 96 / (radiusCells * 2 + 1);
 
       lCtx.font = "bold 9px 'JetBrains Mono', monospace";
@@ -1602,14 +1712,23 @@
           const py = (dr + radiusCells) * subSize;
 
           if (rr >= 0 && rr < state.rows && cc >= 0 && cc < state.cols) {
-            const entry = state.palette[state.grid[rr * state.cols + cc]];
-            lCtx.fillStyle = entry.dmc.hex;
-            lCtx.fillRect(px, py, subSize, subSize);
-            lCtx.strokeStyle = "rgba(15,23,42,0.25)";
-            lCtx.lineWidth = 0.6;
-            lCtx.strokeRect(px, py, subSize, subSize);
-            lCtx.fillStyle = entry.dmc.isDark ? "#fff" : "#0f172a";
-            lCtx.fillText(entry.symbol, px + subSize / 2, py + subSize / 2);
+            const pIdx = state.grid[rr * state.cols + cc];
+            if (pIdx === EMPTY_CELL) {
+              lCtx.fillStyle = "#f1f5f9";
+              lCtx.fillRect(px, py, subSize, subSize);
+              lCtx.strokeStyle = "rgba(148,163,184,0.45)";
+              lCtx.lineWidth = 0.6;
+              lCtx.strokeRect(px, py, subSize, subSize);
+            } else {
+              const entry = state.palette[pIdx];
+              lCtx.fillStyle = entry.dmc.hex;
+              lCtx.fillRect(px, py, subSize, subSize);
+              lCtx.strokeStyle = "rgba(15,23,42,0.25)";
+              lCtx.lineWidth = 0.6;
+              lCtx.strokeRect(px, py, subSize, subSize);
+              lCtx.fillStyle = entry.dmc.isDark ? "#fff" : "#0f172a";
+              lCtx.fillText(entry.symbol, px + subSize / 2, py + subSize / 2);
+            }
           } else {
             lCtx.fillStyle = "#cbd5e1";
             lCtx.fillRect(px, py, subSize, subSize);
@@ -1617,15 +1736,19 @@
         }
       }
 
-      // Highlight center target cell in loupe
       const centerPos = radiusCells * subSize;
       lCtx.strokeStyle = "#4f46e5";
       lCtx.lineWidth = 2.2;
       lCtx.strokeRect(centerPos, centerPos, subSize, subSize);
 
-      const targetEntry = state.palette[state.grid[cellPos.row * state.cols + cellPos.col]];
-      if (targetEntry) {
-        lLabel.textContent = `[${targetEntry.symbol}] DMC ${targetEntry.dmc.code}`;
+      const centerPalIdx = state.grid[cellPos.row * state.cols + cellPos.col];
+      if (centerPalIdx === EMPTY_CELL) {
+        lLabel.textContent = "Пусто (без страз)";
+      } else {
+        const targetEntry = state.palette[centerPalIdx];
+        if (targetEntry) {
+          lLabel.textContent = `[${targetEntry.symbol}] DMC ${targetEntry.dmc.code}`;
+        }
       }
     }
 
@@ -1635,7 +1758,6 @@
 
     canvasWrapper.addEventListener("touchstart", (e) => {
       if (e.touches.length >= 2) {
-        // Cancel any pending single-finger draw so pinch-zoom never leaves stray dots
         if (state.touchStartTimer) {
           clearTimeout(state.touchStartTimer);
           state.touchStartTimer = null;
@@ -1656,7 +1778,6 @@
           state.isPanning = true;
           state.lastPanPos = { x: t.clientX, y: t.clientY };
         } else {
-          // Short 45ms grace delay to distinguish 1-finger tap/draw from 2-finger pinch start
           const startX = t.clientX;
           const startY = t.clientY - TOUCH_Y_OFFSET;
           const cellPos = getCellFromClientPos(startX, startY);
@@ -1667,7 +1788,7 @@
           state.touchStartTimer = setTimeout(() => {
             state.touchStartTimer = null;
             if (cellPos) {
-              if (state.tool === "brush") pushUndoSnapshot();
+              if (state.tool === "brush" || state.tool === "eraser") pushUndoSnapshot();
               state.isDrawing = true;
               applyToolAtCell(cellPos, true);
               updateTouchLoupe(t.clientX, t.clientY, cellPos);
@@ -1700,7 +1821,7 @@
           state.panY += t.clientY - state.lastPanPos.y;
           state.lastPanPos = { x: t.clientX, y: t.clientY };
           renderCanvas();
-        } else if (state.isDrawing && state.tool === "brush") {
+        } else if (state.isDrawing && (state.tool === "brush" || state.tool === "eraser")) {
           const cellPos = getCellFromClientPos(t.clientX, t.clientY - TOUCH_Y_OFFSET);
           state.hoverCell = cellPos;
           if (cellPos) {
@@ -1742,12 +1863,16 @@
 
       if (cellPos) {
         const palIdx = state.grid[cellPos.row * state.cols + cellPos.col];
-        const entry = state.palette[palIdx];
         document.getElementById("hover-coords").textContent = `X:${cellPos.col + 1}, Y:${cellPos.row + 1}`;
-        if (entry) {
-          document.getElementById("hover-dmc-info").textContent = `[${entry.symbol}] DMC ${entry.dmc.code} — ${entry.dmc.name}`;
+        if (palIdx === EMPTY_CELL) {
+          document.getElementById("hover-dmc-info").textContent = "Пустая клетка (фон без страз)";
+        } else {
+          const entry = state.palette[palIdx];
+          if (entry) {
+            document.getElementById("hover-dmc-info").textContent = `[${entry.symbol}] DMC ${entry.dmc.code} — ${entry.dmc.name}`;
+          }
         }
-        if (state.isDrawing && state.tool === "brush") {
+        if (state.isDrawing && (state.tool === "brush" || state.tool === "eraser")) {
           applyToolAtCell(cellPos, false);
         } else {
           renderCanvas();
@@ -1766,7 +1891,6 @@
       }
     });
 
-    // Keyboard shortcuts (Ctrl+Z, Ctrl+Y, Spacebar Pan)
     window.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT") return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
@@ -1789,12 +1913,15 @@
     });
 
     // =========================================================================
-    // 9. DMC LEGEND, SHOPPING LIST & PALETTE MANAGEMENT
+    // 7. DMC LEGEND, SHOPPING LIST & PALETTE MANAGEMENT
     // =========================================================================
     function computeColorCounts() {
       const counts = new Uint32Array(state.palette.length);
       for (let i = 0; i < state.grid.length; i++) {
-        counts[state.grid[i]]++;
+        const val = state.grid[i];
+        if (val !== EMPTY_CELL && val < counts.length) {
+          counts[val]++;
+        }
       }
       return counts;
     }
@@ -1820,7 +1947,6 @@
       let totalBags = 0;
       let activeUsedColors = 0;
 
-      // Build sortable list preserving original palette index
       const items = state.palette.map((entry, idx) => ({
         entry,
         idx,
@@ -1830,7 +1956,6 @@
       items.forEach(({ entry, idx, count }) => {
         if (count > 0) activeUsedColors++;
         totalDrills += count;
-        // 1 bag = 200 drills, add +15% spare safety buffer
         const bags = count > 0 ? Math.ceil((count * 1.15) / 200) : 0;
         totalBags += bags;
 
@@ -1880,6 +2005,8 @@
       document.getElementById("stat-total-drills").textContent = totalDrills.toLocaleString("ru-RU");
       document.getElementById("stat-total-bags").textContent = `${totalBags} шт.`;
       document.getElementById("stat-total-weight").textContent = `${Math.round(totalDrills * 0.005)} г`;
+      const drillsBadge = document.getElementById("total-drills-badge");
+      if (drillsBadge) drillsBadge.textContent = `${totalDrills.toLocaleString("ru-RU")} шт.`;
 
       lucide.createIcons();
     }
@@ -1961,7 +2088,6 @@
       renderCanvas();
     }
 
-    // Export Shopping List to Clipboard & CSV
     function copyDmcListToClipboard() {
       const counts = computeColorCounts();
       const lines = [
@@ -2008,7 +2134,7 @@
     }
 
     // =========================================================================
-    // 10. PRINTABLE INSTRUCTION & A4 TILED CHART GENERATOR
+    // 8. PRINTABLE INSTRUCTION & A4 TILED CHART GENERATOR
     // =========================================================================
     function buildInstructionHtml() {
       const counts = computeColorCounts();
@@ -2029,21 +2155,23 @@
         totalBags += Math.ceil((p.count * 1.15) / 200);
       });
 
-      // Generate Preview Miniature Image
       const miniCanvas = document.createElement("canvas");
       miniCanvas.width = state.cols * 4;
       miniCanvas.height = state.rows * 4;
       const mCtx = miniCanvas.getContext("2d");
+      mCtx.fillStyle = "#f8fafc";
+      mCtx.fillRect(0, 0, miniCanvas.width, miniCanvas.height);
       for (let r = 0; r < state.rows; r++) {
         for (let c = 0; c < state.cols; c++) {
-          const item = state.palette[state.grid[r * state.cols + c]];
+          const pIdx = state.grid[r * state.cols + c];
+          if (pIdx === EMPTY_CELL) continue;
+          const item = state.palette[pIdx];
           mCtx.fillStyle = item.dmc.hex;
           mCtx.fillRect(c * 4, r * 4, 4, 4);
         }
       }
       const previewDataUrl = miniCanvas.toDataURL();
 
-      // Tile the symbol grid into readable A4 sheets (e.g., 55 cols x 75 rows per printed A4 sheet)
       const tileCols = 55;
       const tileRows = 75;
       const numTilesX = Math.ceil(state.cols / tileCols);
@@ -2083,7 +2211,6 @@
       }
 
       return `
-        <!-- PAGE 1: STEP-BY-STEP RUSSIAN GUIDE & PROJECT SPECS -->
         <div class="bg-white rounded-xl shadow-md border border-slate-300 p-8 max-w-4xl mx-auto print-page-break space-y-6">
           <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b-2 border-indigo-600 pb-4 gap-4">
             <div>
@@ -2094,7 +2221,6 @@
             <img src="${previewDataUrl}" alt="Миниатюра" class="w-24 h-24 object-contain rounded-lg border border-slate-300 shadow-xs bg-slate-50" />
           </div>
 
-          <!-- Project Summary Specs -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
             <div>
               <div class="text-[11px] text-slate-500">Формат холста</div>
@@ -2114,7 +2240,6 @@
             </div>
           </div>
 
-          <!-- Step-by-step Assembly Instructions in Russian -->
           <div class="space-y-3">
             <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
               <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center font-bold">?</span>
@@ -2140,7 +2265,6 @@
             </div>
           </div>
 
-          <!-- DMC Key Table -->
           <div>
             <h3 class="text-base font-bold text-slate-900 mb-2.5">Ключ схемы и ведомость материалов DMC (${usedPalette.length} цветов)</h3>
             <div class="overflow-hidden border border-slate-300 rounded-xl">
@@ -2178,7 +2302,6 @@
           </div>
         </div>
 
-        <!-- SUBSEQUENT PAGES: TILED A4 PRINTABLE CHARTS -->
         ${tiledPagesHtml}
       `;
     }
@@ -2197,7 +2320,6 @@
       tCtx.fillStyle = "#ffffff";
       tCtx.fillRect(0, 0, w, h);
 
-      // Coordinate headers
       tCtx.fillStyle = "#475569";
       tCtx.font = "bold 10px 'JetBrains Mono', monospace";
       tCtx.textAlign = "center";
@@ -2214,13 +2336,23 @@
         }
       }
 
-      // Draw cells with light tint + high-contrast symbol
       tCtx.font = "bold 13px 'JetBrains Mono', monospace";
       for (let r = rStart; r < rEnd; r++) {
         for (let c = cStart; c < cEnd; c++) {
           const x = margin + (c - cStart) * cell;
           const y = margin + (r - rStart) * cell;
-          const item = state.palette[state.grid[r * state.cols + c]];
+          const pIdx = state.grid[r * state.cols + c];
+
+          if (pIdx === EMPTY_CELL) {
+            tCtx.fillStyle = "#ffffff";
+            tCtx.fillRect(x, y, cell, cell);
+            tCtx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+            tCtx.lineWidth = 0.6;
+            tCtx.strokeRect(x, y, cell, cell);
+            continue;
+          }
+
+          const item = state.palette[pIdx];
 
           tCtx.fillStyle = item.dmc.hex;
           tCtx.fillRect(x, y, cell, cell);
@@ -2234,7 +2366,6 @@
         }
       }
 
-      // Bold 10-cell ruler lines
       tCtx.strokeStyle = "#1e1b4b";
       tCtx.lineWidth = 1.8;
       for (let c = cStart; c <= cEnd; c++) {
@@ -2286,17 +2417,36 @@
     }
 
     // =========================================================================
-    // 11. UI CONTROL SETTERS & EVENT BINDINGS
+    // 9. UI CONTROL SETTERS & EVENT BINDINGS
     // =========================================================================
     function setFitMode(mode) {
       state.fitMode = mode;
       document.getElementById("fit-cover").className = mode === "cover"
-        ? "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer"
-        : "py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
+        ? "touch-btn py-1.5 px-2 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer"
+        : "touch-btn py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
       document.getElementById("fit-contain").className = mode === "contain"
-        ? "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer"
-        : "py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
+        ? "touch-btn py-1.5 px-2 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer"
+        : "touch-btn py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
+
+      const bgOpts = document.getElementById("contain-bg-options");
+      if (mode === "contain") {
+        bgOpts.classList.remove("hidden");
+      } else {
+        bgOpts.classList.add("hidden");
+      }
+
       regeneratePattern(true);
+    }
+
+    function setContainBgMode(bgMode) {
+      state.containBgMode = bgMode;
+      document.getElementById("bg-empty").className = bgMode === "empty"
+        ? "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white shadow-2xs transition-all cursor-pointer"
+        : "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 hover:text-slate-900 transition-all cursor-pointer";
+      document.getElementById("bg-white").className = bgMode === "white"
+        ? "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white shadow-2xs transition-all cursor-pointer"
+        : "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 hover:text-slate-900 transition-all cursor-pointer";
+      regeneratePattern(false);
     }
 
     function setPaperFormat(fmt) {
@@ -2312,14 +2462,62 @@
       regeneratePattern(true);
     }
 
+    function setFormatCategory(cat) {
+      state.formatCategory = cat;
+      const isPaper = cat === "paper";
+      document.getElementById("cat-paper").className = isPaper
+        ? "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer"
+        : "py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
+      document.getElementById("cat-canvas").className = !isPaper
+        ? "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer"
+        : "py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
+
+      const pGrid = document.getElementById("grid-paper-formats");
+      const cGrid = document.getElementById("grid-canvas-formats");
+      if (isPaper) {
+        pGrid.classList.remove("hidden");
+        pGrid.classList.add("grid");
+        cGrid.classList.add("hidden");
+        cGrid.classList.remove("grid");
+        if (!["A5", "A4", "A3", "A2", "A1", "A0"].includes(state.paperFormat)) {
+          setPaperFormat("A4");
+        }
+      } else {
+        cGrid.classList.remove("hidden");
+        cGrid.classList.add("grid");
+        pGrid.classList.add("hidden");
+        pGrid.classList.remove("grid");
+        if (["A5", "A4", "A3", "A2", "A1", "A0"].includes(state.paperFormat)) {
+          setPaperFormat("40x50");
+        }
+      }
+    }
+
+    function setFrameMargin(margin) {
+      state.frameMargin = margin;
+      const pitchMm = state.drillShape === "square" ? 2.5 : 2.8;
+      const approxMm = Math.round(margin * pitchMm);
+      document.getElementById("frame-margin-badge").textContent = margin === 0
+        ? "0 страз"
+        : `${margin} страз (~${approxMm} мм)`;
+
+      document.querySelectorAll(".margin-btn").forEach(btn => {
+        const active = Number(btn.dataset.margin) === margin;
+        btn.className = active
+          ? "margin-btn py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white cursor-pointer"
+          : "margin-btn py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600 hover:border-indigo-300 cursor-pointer";
+      });
+      regeneratePattern(false);
+    }
+
     function setOrientation(orient) {
       state.orientation = orient;
       document.getElementById("orient-portrait").className = orient === "portrait"
-        ? "py-1.5 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-        : "py-1.5 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer";
+        ? "touch-btn py-1.5 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+        : "touch-btn py-1.5 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer";
       document.getElementById("orient-landscape").className = orient === "landscape"
-        ? "py-1.5 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-        : "py-1.5 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer";
+        ? "touch-btn py-1.5 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+        : "touch-btn py-1.5 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer";
       regeneratePattern(true);
     }
 
@@ -2508,7 +2706,7 @@
     });
 
     // =========================================================================
-    // 12. INITIALIZATION
+    // 10. INITIALIZATION
     // =========================================================================
     window.onload = () => {
       lucide.createIcons();
