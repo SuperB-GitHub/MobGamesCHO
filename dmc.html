@@ -6,6 +6,8 @@
   <title>Студия Алмазной Мозаики — Конструктор Схем DMC</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -20,7 +22,6 @@
     .font-mono-code {
       font-family: 'JetBrains Mono', monospace;
     }
-    /* Custom thin scrollbars */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -37,16 +38,15 @@
     }
     .canvas-bg-pattern {
       background-color: #e2e8f0;
-      background-image: 
-        linear-gradient(45deg, #cbd5e1 25%, transparent 25%), 
-        linear-gradient(-45deg, #cbd5e1 25%, transparent 25%), 
-        linear-gradient(45deg, transparent 75%, #cbd5e1 75%), 
+      background-image:
+        linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
         linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
       background-size: 20px 20px;
       background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
     }
 
-    /* Mobile Touch Ergonomics & Safe Areas */
     .pb-safe {
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
@@ -58,29 +58,76 @@
       height: 28px;
     }
 
-    /* Print Styling for Instruction & A4 Tiled Pattern */
+    /* A4 Document Page Styling for Screen Preview, PDF Export & Native Print */
+    .doc-page {
+      background: #ffffff;
+      color: #0f172a;
+      width: 100%;
+      max-width: 210mm;
+      margin: 0 auto;
+      padding: 12mm 14mm;
+      box-sizing: border-box;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.14);
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+    }
+    .doc-tile-img {
+      width: 100%;
+      max-height: 224mm;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+      border: 1px solid #334155;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 10mm;
+    }
+
     @media print {
-      body {
+      html, body {
         overflow: visible !important;
         height: auto !important;
-        background: white !important;
-        color: black !important;
+        width: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        user-select: text !important;
+        -webkit-user-select: text !important;
       }
-      #app-shell {
+      #app-shell,
+      #dmc-picker-modal,
+      #instruction-modal,
+      #toast-container,
+      .no-print {
         display: none !important;
       }
       #print-container {
         display: block !important;
         position: static !important;
         width: 100% !important;
-        background: white !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+      }
+      .doc-page {
+        max-width: none !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
       }
       .print-page-break {
         page-break-after: always;
         break-after: page;
       }
-      .no-print {
-        display: none !important;
+      .print-page-break:last-child {
+        page-break-after: auto;
+        break-after: auto;
       }
     }
   </style>
@@ -90,11 +137,14 @@
   <!-- Toast Notification Box (Replaces alert()) -->
   <div id="toast-container" class="fixed bottom-20 lg:bottom-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none w-max max-w-[92vw]"></div>
 
+  <!-- Hidden Input for Loading Saved Project Files -->
+  <input id="project-file-input" type="file" accept=".dmcproj,.json,application/json" class="hidden" />
+
   <!-- Main Studio App Shell -->
   <div id="app-shell" class="flex flex-col h-[100dvh] w-full overflow-hidden">
-    
+
     <!-- Top Header Bar -->
-    <header class="h-14 bg-white border-b border-slate-200 px-3 sm:px-4 flex items-center justify-between shrink-0 shadow-xs z-20">
+    <header class="h-14 bg-white border-b border-slate-200 px-3 sm:px-4 flex items-center justify-between shrink-0 shadow-xs z-20 gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm shrink-0">
           <i data-lucide="gem" class="w-5 h-5"></i>
@@ -121,8 +171,16 @@
         </button>
       </div>
 
-      <!-- Right Action Buttons -->
-      <div class="flex items-center gap-2 shrink-0">
+      <!-- Right Project & Print Action Buttons -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button onclick="saveProjectToFile()" class="touch-btn px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer" title="Сохранить проект в файл (.dmcproj.json)">
+          <i data-lucide="save" class="w-4 h-4 text-slate-700"></i>
+          <span class="hidden xl:inline">Сохранить</span>
+        </button>
+        <button onclick="triggerLoadProjectFile()" class="touch-btn px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer" title="Загрузить сохранённый проект">
+          <i data-lucide="folder-open" class="w-4 h-4 text-slate-700"></i>
+          <span class="hidden xl:inline">Открыть</span>
+        </button>
         <button onclick="openInstructionModal()" class="touch-btn px-3 sm:px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-xs font-semibold flex items-center gap-1.5 sm:gap-2 shadow-sm transition-all cursor-pointer">
           <i data-lucide="book-open-check" class="w-4 h-4"></i>
           <span class="hidden sm:inline">Инструкция и Печать</span>
@@ -134,10 +192,28 @@
     <!-- Main 3-Column Workspace (Desktop) / Tabbed Single-View (Mobile <= 900px) -->
     <div class="flex-1 flex overflow-hidden relative min-h-0">
 
-      <!-- LEFT SIDEBAR: Upload, Paper Format (A5-A0 / Canvas), Detail & Palette Settings -->
+      <!-- LEFT SIDEBAR -->
       <aside id="left-sidebar" class="hidden min-[901px]:flex w-full min-[901px]:w-80 xl:w-88 bg-white border-r border-slate-200 flex-col h-full shrink-0 z-10 overflow-hidden">
         <div class="flex-1 overflow-y-auto p-4 space-y-5 pb-8">
-          
+
+          <!-- Project Progress File Box -->
+          <section class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Файл проекта</span>
+              <span class="text-[10px] font-mono-code text-slate-400">.dmcproj.json</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button onclick="saveProjectToFile()" class="touch-btn py-1.5 px-2.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                <i data-lucide="save" class="w-3.5 h-3.5 text-indigo-600"></i>
+                <span>Сохранить</span>
+              </button>
+              <button onclick="triggerLoadProjectFile()" class="touch-btn py-1.5 px-2.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                <i data-lucide="folder-open" class="w-3.5 h-3.5 text-indigo-600"></i>
+                <span>Загрузить</span>
+              </button>
+            </div>
+          </section>
+
           <!-- 1. Photo Upload & Fit Section -->
           <section class="space-y-3">
             <div class="flex items-center justify-between">
@@ -150,7 +226,6 @@
               </button>
             </div>
 
-            <!-- Drag & Drop / File Input Zone -->
             <label id="drop-zone" for="file-input" class="flex items-center gap-3 p-3 rounded-2xl border-2 border-dashed border-slate-300 hover:border-indigo-500 hover:bg-indigo-50/40 transition-all cursor-pointer">
               <img id="thumb-preview" src="https://placehold.co/64x64/e2e8f0/64748b?text=IMG" alt="Превью" class="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-100" />
               <div class="min-w-0 flex-1">
@@ -161,7 +236,6 @@
               <input id="file-input" type="file" accept="image/*" class="hidden" />
             </label>
 
-            <!-- Image Fit Mode (Cover vs Contain) -->
             <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
               <button id="fit-cover" onclick="setFitMode('cover')" class="touch-btn py-1.5 px-2 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer">
                 Заполнить лист
@@ -171,7 +245,6 @@
               </button>
             </div>
 
-            <!-- Margin Fill Option when 'Contain' is selected -->
             <div id="contain-bg-options" class="hidden bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 space-y-1.5">
               <div class="text-[11px] font-semibold text-slate-600">Поля вокруг фото:</div>
               <div class="grid grid-cols-2 gap-1.5">
@@ -187,7 +260,7 @@
 
           <hr class="border-slate-100" />
 
-          <!-- 2. Format Selection Section (A5 - A0 & Classic Canvas Sizes) -->
+          <!-- 2. Format Selection Section -->
           <section class="space-y-3">
             <div class="flex items-center justify-between">
               <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -197,7 +270,6 @@
               <span id="phys-cm-badge" class="text-[11px] font-mono-code font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">21.0×29.7 см</span>
             </div>
 
-            <!-- Format Category Switcher: Standard Paper A5-A0 vs Classic Canvas cm -->
             <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
               <button id="cat-paper" onclick="setFormatCategory('paper')" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer">
                 Листы A5–A0
@@ -207,7 +279,6 @@
               </button>
             </div>
 
-            <!-- Paper Formats Grid (A5-A0) -->
             <div id="grid-paper-formats" class="grid grid-cols-3 gap-1.5">
               <button onclick="setPaperFormat('A5')" data-format="A5" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
                 <div class="text-xs font-bold text-slate-800">A5</div>
@@ -235,7 +306,6 @@
               </button>
             </div>
 
-            <!-- Classic Mosaic Canvas Sizes Grid (20x30 .. 60x80 cm) -->
             <div id="grid-canvas-formats" class="hidden grid-cols-3 gap-1.5">
               <button onclick="setPaperFormat('20x30')" data-format="20x30" class="fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300">
                 <div class="text-xs font-bold text-slate-800">20×30</div>
@@ -263,7 +333,6 @@
               </button>
             </div>
 
-            <!-- Orientation -->
             <div class="grid grid-cols-2 gap-1.5">
               <button id="orient-portrait" onclick="setOrientation('portrait')" class="touch-btn py-1.5 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
                 <i data-lucide="rectangle-vertical" class="w-3.5 h-3.5"></i>
@@ -275,7 +344,6 @@
               </button>
             </div>
 
-            <!-- Frame Margin Padding (Empty drill rows around image for framing) -->
             <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-semibold text-slate-700 flex items-center gap-1">
@@ -293,7 +361,6 @@
               </div>
             </div>
 
-            <!-- Drill Shape -->
             <div class="grid grid-cols-2 gap-1.5">
               <button id="drill-square" onclick="setDrillShape('square')" class="py-2 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-left cursor-pointer">
                 <div class="text-xs font-bold">Квадратные</div>
@@ -305,7 +372,6 @@
               </button>
             </div>
 
-            <!-- Grid & Drill Summary Pill -->
             <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/80 text-[11px]">
               <span id="grid-size-badge" class="font-mono-code font-bold text-slate-700">84 × 118 клеток</span>
               <span id="total-drills-badge" class="font-mono-code font-semibold text-indigo-600">9 912 шт.</span>
@@ -321,7 +387,6 @@
               3. Детализация и цвета
             </h2>
 
-            <!-- Detail Scale Slider -->
             <div>
               <div class="flex justify-between text-xs mb-0.5">
                 <span class="font-medium text-slate-700">Детализация (масштаб сетки)</span>
@@ -335,7 +400,6 @@
               </div>
             </div>
 
-            <!-- Max Colors Slider -->
             <div>
               <div class="flex justify-between text-xs mb-0.5">
                 <span class="font-medium text-slate-700">Максимум цветов DMC</span>
@@ -349,7 +413,6 @@
               </div>
             </div>
 
-            <!-- Brightness & Contrast -->
             <div class="grid grid-cols-2 gap-3 pt-1">
               <div>
                 <div class="flex justify-between text-xs mb-0.5">
@@ -367,7 +430,6 @@
               </div>
             </div>
 
-            <!-- Dithering Toggle -->
             <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200/80">
               <div>
                 <div class="text-xs font-semibold text-slate-700">Плавные переходы (Дизеринг)</div>
@@ -389,11 +451,10 @@
 
       <!-- CENTER: Interactive Canvas & Manual Editing Toolbar -->
       <main id="center-workspace" class="flex-1 flex flex-col h-full overflow-hidden relative canvas-bg-pattern">
-        
-        <!-- Floating Top Editing Toolbar (Touch-Optimized >= 40px buttons) -->
+
+        <!-- Floating Top Editing Toolbar -->
         <div class="absolute top-2.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 sm:gap-1.5 bg-white/95 backdrop-blur-md px-2 py-1.5 rounded-2xl shadow-md border border-slate-200/90 max-w-[96vw] overflow-x-auto">
-          
-          <!-- Active Color Indicator (Tappable to open palette on mobile) -->
+
           <button onclick="openActiveColorSelector()" class="flex items-center gap-2 pr-2 border-r border-slate-200 shrink-0 text-left cursor-pointer min-h-[40px]" title="Активный цвет для рисования">
             <div id="active-color-swatch" class="w-8 h-8 rounded-lg border border-slate-300 shadow-inner flex items-center justify-center text-xs font-bold font-mono-code">A</div>
             <div class="leading-tight">
@@ -402,7 +463,6 @@
             </div>
           </button>
 
-          <!-- Tools -->
           <button onclick="setTool('pan')" id="tool-pan" class="tool-btn touch-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all cursor-pointer shrink-0" title="Рука / Перемещение холста">
             <i data-lucide="hand" class="w-4 h-4"></i>
           </button>
@@ -424,7 +484,6 @@
 
           <div class="h-6 w-px bg-slate-200 mx-0.5 shrink-0"></div>
 
-          <!-- Brush Size -->
           <div class="flex items-center gap-1 px-0.5 shrink-0" title="Размер кисти">
             <button onclick="setBrushSize(1)" id="bsize-1" class="bsize-btn w-8 h-8 rounded-lg text-xs font-bold bg-slate-800 text-white cursor-pointer">1</button>
             <button onclick="setBrushSize(2)" id="bsize-2" class="bsize-btn w-8 h-8 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">2</button>
@@ -433,7 +492,6 @@
 
           <div class="h-6 w-px bg-slate-200 mx-0.5 shrink-0"></div>
 
-          <!-- Undo / Redo -->
           <button onclick="undo()" id="btn-undo" disabled class="touch-btn p-2 rounded-xl text-slate-400 disabled:opacity-40 hover:bg-slate-100 hover:text-slate-800 transition-all cursor-pointer shrink-0" title="Отменить (Ctrl+Z)">
             <i data-lucide="undo-2" class="w-4 h-4"></i>
           </button>
@@ -457,7 +515,6 @@
         <div id="canvas-wrapper" class="flex-1 w-full h-full relative overflow-hidden touch-none cursor-crosshair">
           <canvas id="mosaic-canvas" class="block w-full h-full"></canvas>
 
-          <!-- Touch Precision Magnifier Loupe (Appears above thumb when drawing on touchscreens) -->
           <div id="touch-loupe" class="hidden pointer-events-none fixed z-30 w-24 h-24 rounded-full border-4 border-indigo-600 bg-white shadow-2xl overflow-hidden">
             <canvas id="loupe-canvas" width="96" height="96" class="w-full h-full block"></canvas>
             <div id="loupe-label" class="absolute bottom-0 inset-x-0 bg-slate-900/85 text-white text-[9px] font-mono-code font-bold text-center py-0.5 truncate">DMC 310</div>
@@ -492,8 +549,6 @@
 
       <!-- RIGHT SIDEBAR: DMC Color Legend, Shopping List & Add/Swap Color -->
       <aside id="right-sidebar" class="hidden min-[901px]:flex w-full min-[901px]:w-80 xl:w-96 bg-white border-l border-slate-200 flex-col h-full shrink-0 z-10">
-        
-        <!-- Header & Summary Stats -->
         <div class="p-3.5 border-b border-slate-200 bg-slate-50/60">
           <div class="flex items-center justify-between mb-2">
             <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -518,7 +573,6 @@
             </div>
           </div>
 
-          <!-- Palette Quick Actions -->
           <div class="mt-2.5 flex gap-1.5">
             <button onclick="openAddDmcModal()" class="touch-btn flex-1 py-1.5 px-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
               <i data-lucide="plus-circle" class="w-4 h-4"></i>
@@ -535,7 +589,6 @@
           </div>
         </div>
 
-        <!-- Column Headers -->
         <div class="grid grid-cols-12 px-3 py-2 bg-slate-100/80 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
           <div class="col-span-2">Симв.</div>
           <div class="col-span-5">Код и цвет DMC</div>
@@ -543,10 +596,7 @@
           <div class="col-span-2 text-right">Замена</div>
         </div>
 
-        <!-- Scrollable DMC List -->
-        <div id="dmc-legend-list" class="flex-1 overflow-y-auto divide-y divide-slate-100 pb-6">
-          <!-- Populated dynamically -->
-        </div>
+        <div id="dmc-legend-list" class="flex-1 overflow-y-auto divide-y divide-slate-100 pb-6"></div>
       </aside>
     </div>
 
@@ -570,7 +620,7 @@
     </nav>
   </div>
 
-  <!-- MODAL: Add or Swap DMC Color from Full Catalog (Full-screen on mobile) -->
+  <!-- MODAL: Add or Swap DMC Color from Full Catalog -->
   <div id="dmc-picker-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center sm:p-4">
     <div class="bg-white sm:rounded-2xl shadow-xl border border-slate-200 w-full h-full sm:h-auto sm:max-w-lg sm:max-h-[85vh] flex flex-col overflow-hidden">
       <div class="p-4 border-b border-slate-200 flex items-center justify-between shrink-0">
@@ -586,41 +636,41 @@
       <div class="p-3 border-b border-slate-100 bg-slate-50 shrink-0">
         <div class="relative">
           <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-          <!-- font-size: 16px prevents iOS Safari auto-zoom on input focus -->
           <input type="text" id="dmc-search-input" placeholder="Поиск по номеру (310, 666) или названию..." class="w-full pl-9 pr-3 py-2.5 text-[16px] sm:text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500" />
         </div>
       </div>
 
-      <div id="dmc-catalog-grid" class="flex-1 overflow-y-auto p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 pb-safe">
-        <!-- Populated dynamically -->
-      </div>
+      <div id="dmc-catalog-grid" class="flex-1 overflow-y-auto p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 pb-safe"></div>
     </div>
   </div>
 
-  <!-- MODAL: Instruction & Printable A4 Tiled Pattern Preview (Mobile-Friendly Wrapper) -->
+  <!-- MODAL: Instruction, PDF Export & Printable A4 Document Preview -->
   <div id="instruction-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center sm:p-5">
     <div class="bg-white sm:rounded-2xl shadow-2xl border border-slate-200 w-full h-full sm:max-w-5xl sm:h-[92vh] flex flex-col overflow-hidden">
-      
-      <!-- Modal Header -->
+
       <div class="px-3.5 sm:px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50 shrink-0">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
-            <i data-lucide="printer" class="w-4 h-4"></i>
+            <i data-lucide="file-text" class="w-4 h-4"></i>
           </div>
           <div class="min-w-0">
-            <h3 class="text-xs sm:text-sm font-bold text-slate-900 truncate">Инструкция и печать схемы</h3>
-            <p class="text-[11px] text-slate-500 truncate">Руководство, ключ DMC и листы A4</p>
+            <h3 class="text-xs sm:text-sm font-bold text-slate-900 truncate">Документ проекта • Инструкция и листы A4</h3>
+            <p class="text-[11px] text-slate-500 truncate">Паспорт схемы, таблица DMC и разбивка по страницам</p>
           </div>
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button onclick="downloadHighResSchemePng()" class="touch-btn px-2.5 sm:px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer" title="Скачать PNG">
-            <i data-lucide="image-down" class="w-4 h-4 text-indigo-600"></i>
-            <span class="hidden md:inline">Скачать PNG</span>
+          <button onclick="downloadHighResSchemePng()" class="touch-btn px-2.5 sm:px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer" title="Скачать PNG схемы">
+            <i data-lucide="image-down" class="w-4 h-4 text-slate-600"></i>
+            <span class="hidden md:inline">PNG</span>
           </button>
-          <button onclick="printInstructionSheet()" class="touch-btn px-3 sm:px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer">
+          <button id="btn-export-pdf" onclick="exportDocumentPdf()" class="touch-btn px-2.5 sm:px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer" title="Сохранить готовый многостраничный PDF-файл">
+            <i data-lucide="file-down" class="w-4 h-4"></i>
+            <span>Скачать PDF</span>
+          </button>
+          <button onclick="printInstructionSheet()" class="touch-btn px-3 sm:px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer" title="Отправить документ на принтер">
             <i data-lucide="printer" class="w-4 h-4"></i>
-            <span>Печать / PDF</span>
+            <span class="hidden sm:inline">Печать</span>
           </button>
           <button onclick="closeInstructionModal()" class="touch-btn p-2 rounded-xl text-slate-500 hover:bg-slate-200 hover:text-slate-700 cursor-pointer">
             <i data-lucide="x" class="w-5 h-5"></i>
@@ -628,14 +678,11 @@
         </div>
       </div>
 
-      <!-- Modal Scrollable Preview Content -->
-      <div id="instruction-preview-body" class="flex-1 overflow-y-auto overflow-x-auto p-3 sm:p-6 bg-slate-200/70 space-y-5 pb-safe">
-        <!-- Dynamically generated instruction & A4 tiled sheets -->
-      </div>
+      <div id="instruction-preview-body" class="flex-1 overflow-y-auto overflow-x-auto p-3 sm:p-6 bg-slate-200/80 space-y-6 pb-safe"></div>
     </div>
   </div>
 
-  <!-- Hidden Print Container used specifically during window.print() -->
+  <!-- Clean Print Container used exclusively during window.print() -->
   <div id="print-container" class="hidden"></div>
 
   <script>
@@ -687,7 +734,6 @@
       ["3345", "Тёмный охотничий зелёный", "#1B5915"], ["895", "Очень тёмный охотничий", "#1B5300"], ["319", "Очень тёмный фисташковый", "#205F2E"],
       ["368", "Светло-фисташковый", "#A6C298"], ["320", "Средне-фисташковый", "#69885A"], ["503", "Средний сине-зелёный", "#7BAC94"],
       ["501", "Тёмный сине-зелёный", "#396F52"], ["500", "Очень тёмный сине-зелёный", "#044D33"],
-      // Skin tones & warm tans
       ["948", "Очень светлый персиковый", "#FEE7DA"], ["754", "Светлый телесный", "#F7CBBF"], ["3771", "Ультра светлый терракот", "#F4BBA9"],
       ["758", "Очень светлый терракот", "#EEAA9B"], ["3778", "Светлый терракот", "#D98978"], ["356", "Средний терракот", "#C56A5B"],
       ["3830", "Терракотовый", "#B95544"], ["3777", "Очень тёмный терракот", "#863022"], ["951", "Светлый бежевый", "#FFE2CF"],
@@ -700,13 +746,11 @@
       ["422", "Светлый лесной орех", "#C69F7B"], ["420", "Тёмный лесной орех", "#A07042"], ["869", "Очень тёмный лесной орех", "#835E39"],
       ["613", "Очень светлый серо-бежевый", "#DCC4AA"], ["612", "Светлый серо-бежевый", "#BC9A78"], ["611", "Серо-бежевый", "#967656"],
       ["610", "Тёмный серо-бежевый", "#796047"], ["3787", "Тёмный коричнево-серый", "#625D50"], ["3021", "Очень тёмный коричнево-серый", "#4F4B41"],
-      // Cool & Neutral Grays + Black
       ["762", "Очень светлый жемчужно-серый", "#ECECEC"], ["415", "Жемчужно-серый", "#D3D3D6"], ["318", "Светлый стальной серый", "#ABABAB"],
       ["414", "Тёмный стальной серый", "#8C8C8C"], ["317", "Оловянно-серый", "#6C6C6C"], ["413", "Тёмный оловянно-серый", "#565656"],
       ["3799", "Очень тёмный оловянный", "#424242"], ["844", "Ультра тёмный бобровый серый", "#484848"], ["310", "Чёрный", "#000000"]
     ];
 
-    // Convert HEX to RGB and CIELAB for accurate perceptual color matching
     function hexToRgb(hex) {
       const clean = hex.replace('#', '');
       const bigint = parseInt(clean, 16);
@@ -754,7 +798,6 @@
 
     const DMC_MAP = Object.fromEntries(DMC_CATALOG.map(c => [c.code, c]));
 
-    // High-contrast distinct symbols for pattern charts (60 unique symbols)
     const SYMBOLS = [
       "A", "B", "C", "D", "E", "F", "G", "H", "K", "L",
       "M", "N", "P", "R", "S", "T", "U", "V", "W", "X",
@@ -764,7 +807,6 @@
       "⚙", "⚖", "✉", "✂", "✈", "✎", "✓", "✪", "❂", "❁"
     ];
 
-    // Paper Formats & Classic Canvas Formats in mm (Width x Height in Portrait)
     const PAPER_FORMATS = {
       A5: { w: 148, h: 210, label: "A5" },
       A4: { w: 210, h: 297, label: "A4" },
@@ -783,35 +825,34 @@
     // =========================================================================
     // 2. APPLICATION STATE
     // =========================================================================
-    const EMPTY_CELL = 65535; // Sentinel value in Uint16Array for empty/unfilled canvas cell
+    const EMPTY_CELL = 65535;
 
     const state = {
       sourceImage: null,
+      sourceImageDataUrl: null,
       fileName: "Пример_Пейзаж.png",
-      fitMode: "cover", // 'cover' | 'contain'
-      containBgMode: "empty", // 'empty' | 'white'
-      formatCategory: "paper", // 'paper' | 'canvas'
+      fitMode: "cover",
+      containBgMode: "empty",
+      formatCategory: "paper",
       paperFormat: "A4",
-      frameMargin: 0, // empty drill rows around all 4 edges for framing
-      orientation: "portrait", // 'portrait' | 'landscape'
-      drillShape: "square", // 'square' (2.5mm) | 'round' (2.8mm)
-      detailScale: 100, // percentage
+      frameMargin: 0,
+      orientation: "portrait",
+      drillShape: "square",
+      detailScale: 100,
       maxColors: 28,
       brightness: 0,
       contrast: 10,
       dithering: true,
 
-      // Computed Pattern Data
       cols: 84,
       rows: 118,
-      grid: [], // Uint16Array of palette indices (0..palette.length-1) or EMPTY_CELL (65535)
-      palette: [], // Array of { dmc: DMCObject, symbol: string }
+      grid: [],
+      palette: [],
       activePaletteIndex: 0,
 
-      // Editor Tool & Viewport State
-      tool: "brush", // 'pan' | 'brush' | 'eraser' | 'fill' | 'replace' | 'picker'
+      tool: "brush",
       brushSize: 1,
-      viewMode: "drills", // 'drills' | 'symbols' | 'original'
+      viewMode: "drills",
       showGridLines: true,
       zoom: 1,
       panX: 0,
@@ -824,12 +865,10 @@
       touchStartTimer: null,
       mobileTab: "canvas",
 
-      // Undo/Redo History
       undoStack: [],
       redoStack: [],
 
-      // DMC Modal State
-      dmcModalMode: "add", // 'add' | 'swap'
+      dmcModalMode: "add",
       swapTargetPaletteIdx: null
     };
 
@@ -848,7 +887,7 @@
         el.style.opacity = "0";
         el.style.transform = "translateY(6px)";
         setTimeout(() => el.remove(), 300);
-      }, 2600);
+      }, 2800);
     }
 
     // =========================================================================
@@ -860,7 +899,6 @@
       sampleCanvas.height = 640;
       const sCtx = sampleCanvas.getContext("2d");
 
-      // Vibrant sunset sky gradient
       const sky = sCtx.createLinearGradient(0, 0, 0, 420);
       sky.addColorStop(0, "#1e1b4b");
       sky.addColorStop(0.35, "#7e22ce");
@@ -869,13 +907,11 @@
       sCtx.fillStyle = sky;
       sCtx.fillRect(0, 0, 480, 420);
 
-      // Glowing Sun
       sCtx.fillStyle = "#fef08a";
       sCtx.beginPath();
       sCtx.arc(240, 275, 68, 0, Math.PI * 2);
       sCtx.fill();
 
-      // Distant mountains
       sCtx.fillStyle = "#311042";
       sCtx.beginPath();
       sCtx.moveTo(0, 380);
@@ -888,7 +924,6 @@
       sCtx.closePath();
       sCtx.fill();
 
-      // Foreground lake reflection
       const water = sCtx.createLinearGradient(0, 420, 0, 640);
       water.addColorStop(0, "#fb923c");
       water.addColorStop(0.45, "#be185d");
@@ -896,14 +931,12 @@
       sCtx.fillStyle = water;
       sCtx.fillRect(0, 420, 480, 220);
 
-      // Sun shimmer on water
       sCtx.fillStyle = "rgba(254, 240, 138, 0.65)";
       for (let y = 430; y < 620; y += 16) {
         const w = Math.max(18, 95 - (y - 430) * 0.4);
         sCtx.fillRect(240 - w / 2, y, w, 6);
       }
 
-      // Pine silhouettes on left & right
       sCtx.fillStyle = "#0f172a";
       const drawTree = (tx, ty, scale) => {
         for (let i = 0; i < 4; i++) {
@@ -920,15 +953,17 @@
       drawTree(425, 470, 1.2);
       drawTree(365, 455, 0.8);
 
+      const dataUrl = sampleCanvas.toDataURL("image/png");
       const img = new Image();
       img.onload = () => {
         state.sourceImage = img;
+        state.sourceImageDataUrl = dataUrl;
         state.fileName = "Закат_в_Горах_Пример.png";
-        document.getElementById("thumb-preview").src = sampleCanvas.toDataURL();
+        document.getElementById("thumb-preview").src = dataUrl;
         document.getElementById("file-name-label").textContent = state.fileName;
         regeneratePattern(true);
       };
-      img.src = sampleCanvas.toDataURL();
+      img.src = dataUrl;
     }
 
     function handleImageFile(file) {
@@ -938,24 +973,37 @@
       }
       const reader = new FileReader();
       reader.onload = (ev) => {
+        const dataUrl = ev.target.result;
         const img = new Image();
         img.onload = () => {
           state.sourceImage = img;
+          state.sourceImageDataUrl = dataUrl;
           state.fileName = file.name;
-          document.getElementById("thumb-preview").src = ev.target.result;
+          document.getElementById("thumb-preview").src = dataUrl;
           document.getElementById("file-name-label").textContent = file.name;
           regeneratePattern(true);
           if (isMobileViewport()) setMobileTab("canvas");
           showToast(`Загружено: ${file.name}`, "success");
         };
-        img.src = ev.target.result;
+        img.src = dataUrl;
       };
       reader.readAsDataURL(file);
     }
 
     // =========================================================================
-    // 4. GRID DIMENSIONS & QUANTIZATION ENGINE (CIELAB + FLOYD-STEINBERG)
+    // 4. GRID DIMENSIONS & QUANTIZATION ENGINE
     // =========================================================================
+    function updateDimensionBadges() {
+      const pitch = state.drillShape === "square" ? 2.5 : 2.8;
+      const cmW = ((state.cols * pitch) / 10).toFixed(1);
+      const cmH = ((state.rows * pitch) / 10).toFixed(1);
+      const cmBadge = document.getElementById("phys-cm-badge");
+      if (cmBadge) cmBadge.textContent = `${cmW}×${cmH} см`;
+
+      const gridBadge = document.getElementById("grid-size-badge");
+      if (gridBadge) gridBadge.textContent = `${state.cols} × ${state.rows} клеток`;
+    }
+
     function computeGridDimensions() {
       const fmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.A4;
       const physW = state.orientation === "portrait" ? fmt.w : fmt.h;
@@ -963,27 +1011,14 @@
       const pitch = state.drillShape === "square" ? 2.5 : 2.8;
       const scale = state.detailScale / 100;
 
-      // Cap maximum grid cells at 320 per side for smooth mobile & desktop performance
       const rawCols = Math.max(16, Math.round((physW / pitch) * scale));
       const rawRows = Math.max(16, Math.round((physH / pitch) * scale));
       const maxDim = Math.max(rawCols, rawRows);
       const capFactor = maxDim > 320 ? 320 / maxDim : 1;
 
-      const cols = Math.max(16, Math.round(rawCols * capFactor));
-      const rows = Math.max(16, Math.round(rawRows * capFactor));
-
-      state.cols = cols;
-      state.rows = rows;
-
-      const cmW = ((cols * pitch) / 10).toFixed(1);
-      const cmH = ((rows * pitch) / 10).toFixed(1);
-      const cmBadge = document.getElementById("phys-cm-badge");
-      if (cmBadge) cmBadge.textContent = `${cmW}×${cmH} см`;
-
-      const gridBadge = document.getElementById("grid-size-badge");
-      if (gridBadge) gridBadge.textContent = `${cols} × ${rows} клеток`;
-      const drillsBadge = document.getElementById("total-drills-badge");
-      if (drillsBadge) drillsBadge.textContent = `${(cols * rows).toLocaleString("ru-RU")} шт.`;
+      state.cols = Math.max(16, Math.round(rawCols * capFactor));
+      state.rows = Math.max(16, Math.round(rawRows * capFactor));
+      updateDimensionBadges();
     }
 
     function regeneratePattern(resetViewport = false) {
@@ -999,8 +1034,6 @@
       offCanvas.width = innerCols;
       offCanvas.height = innerRows;
       const ctx = offCanvas.getContext("2d");
-
-      // Clear transparent so we can detect empty margin cells in 'contain' mode
       ctx.clearRect(0, 0, innerCols, innerRows);
 
       const imgW = state.sourceImage.width;
@@ -1036,7 +1069,6 @@
       const imgData = ctx.getImageData(0, 0, innerCols, innerRows);
       const data = imgData.data;
 
-      // Apply Brightness & Contrast
       const bAdj = (state.brightness / 100) * 255;
       const cFactor = (259 * (state.contrast + 255)) / (255 * (259 - state.contrast));
 
@@ -1048,7 +1080,6 @@
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const i = r * cols + c;
-          // Outer frame margin border is always kept empty (without drills)
           if (r < m || r >= rows - m || c < m || c >= cols - m) {
             isEmptyMask[i] = 1;
             continue;
@@ -1085,9 +1116,8 @@
         }
       }
 
-      // Step 1: Map sample pixels to nearest DMC colors to find top N dominant DMC colors
       const dmcVotes = new Map();
-      const stride = totalPixels > 18000 ? 2 : 1; // speed optimization for huge A0 grids
+      const stride = totalPixels > 18000 ? 2 : 1;
       for (let i = 0; i < totalPixels; i += stride) {
         if (isEmptyMask[i]) continue;
         const lab = rgbToLab(pixelsRgb[i * 3], pixelsRgb[i * 3 + 1], pixelsRgb[i * 3 + 2]);
@@ -1103,7 +1133,6 @@
         dmcVotes.set(bestIdx, (dmcVotes.get(bestIdx) || 0) + 1);
       }
 
-      // Sort DMC candidates by frequency, ensuring perceptual diversity when selecting maxColors
       const sortedCandidates = Array.from(dmcVotes.entries())
         .sort((a, b) => b[1] - a[1])
         .map(([idx]) => DMC_CATALOG[idx]);
@@ -1125,14 +1154,12 @@
       }
       if (selectedDmc.length === 0) selectedDmc.push(DMC_MAP["310"]);
 
-      // Build palette with symbols
       state.palette = selectedDmc.map((dmc, idx) => ({
         dmc,
         symbol: SYMBOLS[idx % SYMBOLS.length]
       }));
       state.activePaletteIndex = 0;
 
-      // Step 2: Quantize full grid using CIELAB nearest neighbor + optional Floyd-Steinberg dithering
       const grid = new Uint16Array(totalPixels);
       const cache = new Map();
 
@@ -1211,7 +1238,281 @@
     }
 
     // =========================================================================
-    // 5. INTERACTIVE CANVAS RENDERING (Drills, Symbols, Original, Coordinates)
+    // 5. SAVE & LOAD PROJECT FILE (.dmcproj.json)
+    // =========================================================================
+    function encodeUint16ToBase64(uint16Arr) {
+      const bytes = new Uint8Array(uint16Arr.buffer, uint16Arr.byteOffset, uint16Arr.byteLength);
+      let binary = "";
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+      }
+      return btoa(binary);
+    }
+
+    function decodeBase64ToUint16(base64Str, expectedLen) {
+      const binary = atob(base64Str);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const arr = new Uint16Array(bytes.buffer);
+      if (expectedLen && arr.length !== expectedLen) {
+        throw new Error("Некорректный размер сетки в файле проекта");
+      }
+      return arr;
+    }
+
+    function saveProjectToFile() {
+      if (!state.grid || state.grid.length === 0) {
+        showToast("Нет активной схемы для сохранения");
+        return;
+      }
+
+      // Ensure sourceImageDataUrl is populated even if image was loaded externally
+      let imgDataUrl = state.sourceImageDataUrl;
+      if (!imgDataUrl && state.sourceImage) {
+        const tmp = document.createElement("canvas");
+        tmp.width = state.sourceImage.width;
+        tmp.height = state.sourceImage.height;
+        tmp.getContext("2d").drawImage(state.sourceImage, 0, 0);
+        imgDataUrl = tmp.toDataURL("image/png");
+      }
+
+      const projectPayload = {
+        app: "DiamondMosaicStudioDMC",
+        version: 1,
+        savedAt: new Date().toISOString(),
+        fileName: state.fileName,
+        settings: {
+          fitMode: state.fitMode,
+          containBgMode: state.containBgMode,
+          formatCategory: state.formatCategory,
+          paperFormat: state.paperFormat,
+          frameMargin: state.frameMargin,
+          orientation: state.orientation,
+          drillShape: state.drillShape,
+          detailScale: state.detailScale,
+          maxColors: state.maxColors,
+          brightness: state.brightness,
+          contrast: state.contrast,
+          dithering: state.dithering
+        },
+        cols: state.cols,
+        rows: state.rows,
+        activePaletteIndex: state.activePaletteIndex,
+        palette: state.palette.map(p => ({
+          code: p.dmc.code,
+          symbol: p.symbol
+        })),
+        gridBase64: encodeUint16ToBase64(state.grid),
+        sourceImageDataUrl: imgDataUrl || null
+      };
+
+      const jsonStr = JSON.stringify(projectPayload);
+      const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const baseName = (state.fileName || "Проект").replace(/\.[^/.]+$/, "");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${baseName}_${state.paperFormat}_${state.cols}x${state.rows}.dmcproj.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Проект сохранён в файл .dmcproj.json", "success");
+    }
+
+    function triggerLoadProjectFile() {
+      const input = document.getElementById("project-file-input");
+      input.value = "";
+      input.click();
+    }
+
+    function syncControlsWithState() {
+      // Fit mode & contain bg
+      document.getElementById("fit-cover").className = state.fitMode === "cover"
+        ? "touch-btn py-1.5 px-2 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer"
+        : "touch-btn py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
+      document.getElementById("fit-contain").className = state.fitMode === "contain"
+        ? "touch-btn py-1.5 px-2 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer"
+        : "touch-btn py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
+
+      const bgOpts = document.getElementById("contain-bg-options");
+      if (state.fitMode === "contain") bgOpts.classList.remove("hidden");
+      else bgOpts.classList.add("hidden");
+
+      document.getElementById("bg-empty").className = state.containBgMode === "empty"
+        ? "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white shadow-2xs transition-all cursor-pointer"
+        : "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 hover:text-slate-900 transition-all cursor-pointer";
+      document.getElementById("bg-white").className = state.containBgMode === "white"
+        ? "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white shadow-2xs transition-all cursor-pointer"
+        : "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 hover:text-slate-900 transition-all cursor-pointer";
+
+      // Format category & buttons
+      const isPaper = state.formatCategory === "paper";
+      document.getElementById("cat-paper").className = isPaper
+        ? "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer"
+        : "py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
+      document.getElementById("cat-canvas").className = !isPaper
+        ? "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-800 shadow-2xs transition-all cursor-pointer"
+        : "py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
+
+      const pGrid = document.getElementById("grid-paper-formats");
+      const cGrid = document.getElementById("grid-canvas-formats");
+      if (isPaper) {
+        pGrid.classList.remove("hidden");
+        pGrid.classList.add("grid");
+        cGrid.classList.add("hidden");
+        cGrid.classList.remove("grid");
+      } else {
+        cGrid.classList.remove("hidden");
+        cGrid.classList.add("grid");
+        pGrid.classList.add("hidden");
+        pGrid.classList.remove("grid");
+      }
+
+      document.querySelectorAll(".fmt-btn").forEach(btn => {
+        const active = btn.dataset.format === state.paperFormat;
+        btn.className = active
+          ? "fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600"
+          : "fmt-btn py-2 px-2 rounded-xl border text-left transition-all cursor-pointer border-slate-200 hover:border-indigo-300";
+        btn.querySelector("div:first-child").className = active ? "text-xs font-bold text-indigo-700" : "text-xs font-bold text-slate-800";
+        btn.querySelector("div:last-child").className = active ? "text-[10px] text-indigo-500" : "text-[10px] text-slate-400";
+      });
+
+      // Orientation
+      document.getElementById("orient-portrait").className = state.orientation === "portrait"
+        ? "touch-btn py-1.5 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+        : "touch-btn py-1.5 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer";
+      document.getElementById("orient-landscape").className = state.orientation === "landscape"
+        ? "touch-btn py-1.5 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+        : "touch-btn py-1.5 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer";
+
+      // Frame margin
+      const pitchMm = state.drillShape === "square" ? 2.5 : 2.8;
+      const approxMm = Math.round(state.frameMargin * pitchMm);
+      document.getElementById("frame-margin-badge").textContent = state.frameMargin === 0
+        ? "0 страз"
+        : `${state.frameMargin} страз (~${approxMm} мм)`;
+      document.querySelectorAll(".margin-btn").forEach(btn => {
+        const active = Number(btn.dataset.margin) === state.frameMargin;
+        btn.className = active
+          ? "margin-btn py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white cursor-pointer"
+          : "margin-btn py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600 hover:border-indigo-300 cursor-pointer";
+      });
+
+      // Drill shape
+      document.getElementById("drill-square").className = state.drillShape === "square"
+        ? "py-2 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-left cursor-pointer"
+        : "py-2 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-left cursor-pointer";
+      document.getElementById("drill-round").className = state.drillShape === "round"
+        ? "py-2 px-2.5 rounded-xl border border-indigo-600 bg-indigo-50/60 text-indigo-700 text-left cursor-pointer"
+        : "py-2 px-2.5 rounded-xl border border-slate-200 text-slate-600 hover:border-slate-300 text-left cursor-pointer";
+
+      // Sliders
+      document.getElementById("detail-slider").value = state.detailScale;
+      document.getElementById("detail-val-label").textContent = `${state.detailScale}%`;
+      document.getElementById("colors-slider").value = state.maxColors;
+      document.getElementById("colors-val-label").textContent = `${state.maxColors} цветов`;
+      document.getElementById("brightness-slider").value = state.brightness;
+      document.getElementById("brightness-label").textContent = state.brightness;
+      document.getElementById("contrast-slider").value = state.contrast;
+      document.getElementById("contrast-label").textContent = state.contrast;
+      document.getElementById("dither-toggle").checked = Boolean(state.dithering);
+
+      document.getElementById("file-name-label").textContent = state.fileName || "Загруженный проект";
+      updateDimensionBadges();
+    }
+
+    function loadProjectFromFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!data || !data.cols || !data.rows || !Array.isArray(data.palette)) {
+            throw new Error("Неверный формат файла проекта");
+          }
+
+          const restoredPalette = data.palette.map((entry, idx) => {
+            const dmc = DMC_MAP[entry.code] || DMC_CATALOG[0];
+            return {
+              dmc,
+              symbol: entry.symbol || SYMBOLS[idx % SYMBOLS.length]
+            };
+          });
+
+          const totalCells = data.cols * data.rows;
+          let restoredGrid;
+          if (typeof data.gridBase64 === "string") {
+            restoredGrid = decodeBase64ToUint16(data.gridBase64, totalCells);
+          } else if (Array.isArray(data.grid)) {
+            restoredGrid = Uint16Array.from(data.grid);
+          } else {
+            throw new Error("В файле отсутствуют данные сетки");
+          }
+
+          const s = data.settings || {};
+          state.fileName = data.fileName || file.name;
+          state.fitMode = s.fitMode || "cover";
+          state.containBgMode = s.containBgMode || "empty";
+          state.formatCategory = s.formatCategory || (["A5", "A4", "A3", "A2", "A1", "A0"].includes(s.paperFormat) ? "paper" : "canvas");
+          state.paperFormat = s.paperFormat || "A4";
+          state.frameMargin = Number(s.frameMargin) || 0;
+          state.orientation = s.orientation || "portrait";
+          state.drillShape = s.drillShape || "square";
+          state.detailScale = Number(s.detailScale) || 100;
+          state.maxColors = Number(s.maxColors) || restoredPalette.length;
+          state.brightness = Number(s.brightness) || 0;
+          state.contrast = Number(s.contrast) || 10;
+          state.dithering = s.dithering !== undefined ? Boolean(s.dithering) : true;
+
+          state.cols = data.cols;
+          state.rows = data.rows;
+          state.palette = restoredPalette;
+          state.grid = restoredGrid;
+          state.activePaletteIndex = Math.min(data.activePaletteIndex || 0, Math.max(0, restoredPalette.length - 1));
+          state.undoStack = [];
+          state.redoStack = [];
+
+          const finishRestore = () => {
+            syncControlsWithState();
+            updateUndoRedoButtons();
+            updateActiveColorUI();
+            updateDmcLegendUI();
+            if (isMobileViewport()) setMobileTab("canvas");
+            fitCanvasToScreen();
+            showToast(`Проект загружен (${state.cols}×${state.rows} страз)`, "success");
+          };
+
+          if (data.sourceImageDataUrl) {
+            const img = new Image();
+            img.onload = () => {
+              state.sourceImage = img;
+              state.sourceImageDataUrl = data.sourceImageDataUrl;
+              document.getElementById("thumb-preview").src = data.sourceImageDataUrl;
+              finishRestore();
+            };
+            img.onerror = () => finishRestore();
+            img.src = data.sourceImageDataUrl;
+          } else {
+            finishRestore();
+          }
+        } catch (err) {
+          console.error(err);
+          showToast("Ошибка чтения файла проекта: проверьте формат .dmcproj.json");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    document.getElementById("project-file-input").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) {
+        loadProjectFromFile(e.target.files[0]);
+      }
+    });
+
+    // =========================================================================
+    // 6. INTERACTIVE CANVAS RENDERING (Drills, Symbols, Original, Coordinates)
     // =========================================================================
     const canvas = document.getElementById("mosaic-canvas");
     const ctx = canvas.getContext("2d");
@@ -1276,7 +1577,6 @@
       const totalW = state.cols * cell;
       const totalH = state.rows * cell;
 
-      // Drop shadow & backing board (light canvas sheet if margins or frame border are empty, dark board otherwise)
       const hasEmptyCells = state.frameMargin > 0 || (state.fitMode === "contain" && state.containBgMode === "empty");
       ctx.save();
       ctx.shadowColor = "rgba(15, 23, 42, 0.28)";
@@ -1286,7 +1586,6 @@
       ctx.fillRect(state.panX, state.panY, totalW, totalH);
       ctx.restore();
 
-      // Original image mode
       if (state.viewMode === "original" && state.sourceImage) {
         const m = Math.min(state.frameMargin, Math.floor(Math.min(state.cols, state.rows) / 4));
         const padPx = m * cell;
@@ -1329,7 +1628,6 @@
         ctx.drawImage(state.sourceImage, sx, sy, sw, sh, dx, dy, dw, dh);
         ctx.restore();
 
-        // Draw subtle dashed frame guide if margin > 0
         if (m > 0) {
           ctx.save();
           ctx.strokeStyle = "rgba(79, 70, 229, 0.5)";
@@ -1341,7 +1639,6 @@
         return;
       }
 
-      // Frustum culling: only render visible cells
       const startCol = Math.max(0, Math.floor(-state.panX / cell));
       const endCol = Math.min(state.cols - 1, Math.ceil((W - state.panX) / cell));
       const startRow = Math.max(0, Math.floor(-state.panY / cell));
@@ -1366,7 +1663,6 @@
           const palIdx = state.grid[rowOffset + c];
 
           if (palIdx === EMPTY_CELL) {
-            // Render subtle empty canvas cell without drill
             ctx.fillStyle = isSymbolView ? "#ffffff" : "#f1f5f9";
             ctx.fillRect(x, y, cell, cell);
             if (cell >= 7) {
@@ -1451,7 +1747,6 @@
         }
       }
 
-      // Bold 10x10 Grid Lines
       if (state.showGridLines && cell >= 5) {
         ctx.strokeStyle = (isSymbolView || hasEmptyCells) ? "rgba(79, 70, 229, 0.45)" : "rgba(255, 255, 255, 0.25)";
         ctx.lineWidth = 1.3;
@@ -1471,7 +1766,6 @@
         }
       }
 
-      // Dashed Frame Margin Guide Line around inner artwork
       if (state.frameMargin > 0) {
         const m = Math.min(state.frameMargin, Math.floor(Math.min(state.cols, state.rows) / 4));
         const padPx = m * cell;
@@ -1483,7 +1777,6 @@
         ctx.restore();
       }
 
-      // Hover Brush Preview Outline
       if (state.hoverCell && state.tool !== "pan") {
         const { col, row } = state.hoverCell;
         const radius = (state.tool === "brush" || state.tool === "eraser") ? Math.floor(state.brushSize / 2) : 0;
@@ -1515,7 +1808,7 @@
     }
 
     // =========================================================================
-    // 6. MANUAL EDITING TOOLS, UNDO/REDO & MOUSE/TOUCH INTERACTIONS
+    // 7. MANUAL EDITING TOOLS, UNDO/REDO & MOUSE/TOUCH INTERACTIONS
     // =========================================================================
     const canvasWrapper = document.getElementById("canvas-wrapper");
 
@@ -1646,7 +1939,6 @@
       }
     }
 
-    // Mouse & Wheel Events on Canvas
     canvasWrapper.addEventListener("wheel", (e) => {
       e.preventDefault();
       const rect = canvas.getBoundingClientRect();
@@ -1676,7 +1968,6 @@
 
     canvasWrapper.addEventListener("contextmenu", (e) => e.preventDefault());
 
-    // Touch Support for Mobile/Tablet
     let lastTouchDist = null;
     const TOUCH_Y_OFFSET = 46;
 
@@ -1913,7 +2204,7 @@
     });
 
     // =========================================================================
-    // 7. DMC LEGEND, SHOPPING LIST & PALETTE MANAGEMENT
+    // 8. DMC LEGEND, SHOPPING LIST & PALETTE MANAGEMENT
     // =========================================================================
     function computeColorCounts() {
       const counts = new Uint32Array(state.palette.length);
@@ -2011,7 +2302,6 @@
       lucide.createIcons();
     }
 
-    // Add / Swap DMC Color Modal Logic
     function openAddDmcModal() {
       state.dmcModalMode = "add";
       document.getElementById("dmc-modal-title").textContent = "Добавить цвет DMC в палитру";
@@ -2134,7 +2424,7 @@
     }
 
     // =========================================================================
-    // 8. PRINTABLE INSTRUCTION & A4 TILED CHART GENERATOR
+    // 9. PRINTABLE DOCUMENT & MULTI-PAGE A4 PDF GENERATOR
     // =========================================================================
     function buildInstructionHtml() {
       const counts = computeColorCounts();
@@ -2142,6 +2432,7 @@
       const physW = state.orientation === "portrait" ? fmt.w : fmt.h;
       const physH = state.orientation === "portrait" ? fmt.h : fmt.w;
       const drillLabel = state.drillShape === "square" ? "Квадратные (2.5 × 2.5 мм)" : "Круглые (2.8 × 2.8 мм)";
+      const todayStr = new Date().toLocaleDateString("ru-RU");
 
       let totalDrills = 0;
       let totalBags = 0;
@@ -2177,6 +2468,14 @@
       const numTilesX = Math.ceil(state.cols / tileCols);
       const numTilesY = Math.ceil(state.rows / tileRows);
       const totalSheets = numTilesX * numTilesY;
+      const totalDocPages = 1 + totalSheets;
+
+      // Assembly map mini-grid HTML
+      let assemblyMapHtml = `<div style="display:grid; grid-template-columns: repeat(${numTilesX}, 1fr); gap: 3px; width: ${Math.min(120, numTilesX * 26)}px;">`;
+      for (let i = 1; i <= totalSheets; i++) {
+        assemblyMapHtml += `<div style="border: 1px solid #64748b; background: #f8fafc; text-align: center; font-size: 9px; font-weight: 700; padding: 2px 0;">Л.${i}</div>`;
+      }
+      assemblyMapHtml += `</div>`;
 
       let tiledPagesHtml = "";
       let sheetNum = 1;
@@ -2191,116 +2490,132 @@
           const tileDataUrl = renderTileCanvasDataUrl(cStart, rStart, cEnd, rEnd);
 
           tiledPagesHtml += `
-            <div class="bg-white rounded-xl shadow-md border border-slate-300 p-6 max-w-4xl mx-auto print-page-break">
-              <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
+            <section class="doc-page print-page-break flex flex-col justify-between">
+              <div class="flex items-center justify-between border-b-2 border-slate-800 pb-2 mb-3">
                 <div>
-                  <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Рабочая схема • Лист ${sheetNum} из ${totalSheets}</span>
-                  <h4 class="text-sm font-bold text-slate-900">Сектор: столбцы ${cStart + 1}–${cEnd}, строки ${rStart + 1}–${rEnd}</h4>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-700">Рабочий чертёж схемы • Лист ${sheetNum} из ${totalSheets}</div>
+                  <h4 class="text-sm font-bold text-slate-900">Сектор сетки: столбцы ${cStart + 1}–${cEnd}, строки ${rStart + 1}–${rEnd}</h4>
                 </div>
-                <div class="text-right text-[11px] text-slate-500 font-mono-code">
-                  Формат ${state.paperFormat} (${state.cols}×${state.rows})
+                <div class="text-right text-[10px] text-slate-600 font-mono-code">
+                  <div>Формат ${state.paperFormat} (${state.cols}×${state.rows})</div>
+                  <div>Стр. ${sheetNum + 1} из ${totalDocPages}</div>
                 </div>
               </div>
-              <div class="flex justify-center">
-                <img src="${tileDataUrl}" alt="Лист схемы ${sheetNum}" class="max-w-full max-h-[820px] object-contain border border-slate-300" />
+              <div class="my-auto py-1">
+                <img src="${tileDataUrl}" alt="Лист схемы ${sheetNum}" class="doc-tile-img" />
               </div>
-            </div>
+              <div class="border-t border-slate-300 pt-2 mt-3 flex justify-between text-[10px] text-slate-500">
+                <span>Проект: ${state.fileName}</span>
+                <span>Жирные линии выделяют квадраты 10×10 страз</span>
+              </div>
+            </section>
           `;
           sheetNum++;
         }
       }
 
       return `
-        <div class="bg-white rounded-xl shadow-md border border-slate-300 p-8 max-w-4xl mx-auto print-page-break space-y-6">
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b-2 border-indigo-600 pb-4 gap-4">
+        <section class="doc-page print-page-break space-y-5">
+          <div class="flex justify-between items-start border-b-2 border-slate-900 pb-3.5 gap-4">
             <div>
-              <div class="text-xs font-bold uppercase tracking-widest text-indigo-600">Паспорт проекта • Алмазная Мозаика</div>
-              <h2 class="text-2xl font-bold text-slate-900 mt-1">Инструкция по выкладке и ключ цветов DMC</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Файл: ${state.fileName}</p>
+              <div class="text-[10px] font-bold uppercase tracking-widest text-indigo-700">Технологическая карта • Алмазная Мозаика Studio</div>
+              <h2 class="text-xl font-bold text-slate-900 mt-1">Паспорт проекта и ключ цветов DMC</h2>
+              <p class="text-xs text-slate-600 mt-1">Исходный файл: <strong>${state.fileName}</strong> • Дата: ${todayStr}</p>
             </div>
-            <img src="${previewDataUrl}" alt="Миниатюра" class="w-24 h-24 object-contain rounded-lg border border-slate-300 shadow-xs bg-slate-50" />
-          </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <div>
-              <div class="text-[11px] text-slate-500">Формат холста</div>
-              <div class="text-sm font-bold text-slate-900">${state.paperFormat} (${physW}×${physH} мм)</div>
-            </div>
-            <div>
-              <div class="text-[11px] text-slate-500">Тип страз</div>
-              <div class="text-sm font-bold text-slate-900">${drillLabel}</div>
-            </div>
-            <div>
-              <div class="text-[11px] text-slate-500">Размер сетки</div>
-              <div class="text-sm font-bold font-mono-code text-indigo-700">${state.cols} × ${state.rows} страз</div>
-            </div>
-            <div>
-              <div class="text-[11px] text-slate-500">Общий расход</div>
-              <div class="text-sm font-bold font-mono-code text-emerald-700">${totalDrills.toLocaleString("ru-RU")} шт. (${totalBags} пак.)</div>
+            <div class="flex items-center gap-3 shrink-0">
+              <div class="text-right">
+                <div class="text-[10px] font-bold text-slate-500 uppercase mb-1">Схема листов (${totalSheets} л.)</div>
+                ${assemblyMapHtml}
+              </div>
+              <img src="${previewDataUrl}" alt="Миниатюра" class="w-20 h-20 object-contain border border-slate-400 bg-slate-50" />
             </div>
           </div>
 
-          <div class="space-y-3">
-            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-              <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center font-bold">?</span>
-              Пошаговая инструкция по сборке алмазной мозаики
+          <div class="grid grid-cols-4 gap-2.5 bg-slate-50 p-3 border border-slate-300 text-xs">
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-semibold">Формат холста</div>
+              <div class="font-bold text-slate-900 mt-0.5">${state.paperFormat} (${physW}×${physH} мм)</div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-semibold">Тип страз</div>
+              <div class="font-bold text-slate-900 mt-0.5">${drillLabel}</div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-semibold">Размер сетки</div>
+              <div class="font-bold font-mono-code text-indigo-700 mt-0.5">${state.cols} × ${state.rows} страз</div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-semibold">Общий расход</div>
+              <div class="font-bold font-mono-code text-emerald-700 mt-0.5">${totalDrills.toLocaleString("ru-RU")} шт. (${totalBags} пак.)</div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 border-b border-slate-300 pb-1">
+              Краткая инструкция по сборке алмазной мозаики
             </h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-700 leading-relaxed">
-              <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
-                <div class="font-bold text-slate-900 mb-1">1. Подготовка рабочего места и холста</div>
-                <p>Разложите распечатанную схему на ровной твёрдой поверхности. Если вы используете клеевую основу с прозрачной плёнкой, <strong>не снимайте защитную плёнку сразу со всей картины</strong> — отгибайте её небольшими участками (5×5 или 10×10 см), чтобы клеевой слой не пересыхал и не пылился.</p>
+            <div class="grid grid-cols-2 gap-2.5 text-[11px] text-slate-700 leading-snug">
+              <div class="p-2.5 border border-slate-300 bg-white">
+                <div class="font-bold text-slate-900 mb-0.5">1. Подготовка холста и плёнки</div>
+                <p>Разложите схему на ровной поверхности. Отгибайте защитную плёнку небольшими участками (5×5 или 10×10 см), чтобы клеевой слой не пересыхал.</p>
               </div>
-              <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
-                <div class="font-bold text-slate-900 mb-1">2. Подготовка страз и стилуса</div>
-                <p>Выберите символ на рабочем участке, найдите соответствующий код <strong>DMC</strong> в таблице ниже и насыпьте немного страз в рифлёный лоток. Слегка встряхните лоток, чтобы кристаллы перевернулись гранями вверх. Наберите немного сухого воска (галтели) в наконечник стилуса.</p>
+              <div class="p-2.5 border border-slate-300 bg-white">
+                <div class="font-bold text-slate-900 mb-0.5">2. Работа со стилусом и лотком</div>
+                <p>Найдите символ на схеме и соответствующий код <strong>DMC</strong> в таблице ниже. Насыпьте стразы в лоток, встряхните гранями вверх и наберите воск в стилус.</p>
               </div>
-              <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
-                <div class="font-bold text-slate-900 mb-1">3. Техника выкладки «шахматкой»</div>
-                <p>Для идеальной ровности рядов (особенно для квадратных страз 2.5×2.5 мм) рекомендуется выкладывать стразы в шахматном порядке, а затем заполнять промежутки — при установке недостающих страз раздаётся характерный лёгкий щелчок, выравнивающий весь ряд.</p>
+              <div class="p-2.5 border border-slate-300 bg-white">
+                <div class="font-bold text-slate-900 mb-0.5">3. Выкладка в шахматном порядке</div>
+                <p>Выкладывайте кристаллы «шахматкой», затем заполняйте промежутки — лёгкий щелчок выровняет соседние стразы в идеальные ряды.</p>
               </div>
-              <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
-                <div class="font-bold text-slate-900 mb-1">4. Завершение и фиксация работы</div>
-                <p>По окончании выкладки накройте готовую мозаику защитной плёнкой или листом бумаги и аккуратно прокатайте скалкой либо прижмите стопкой книг на несколько часов для надёжной фиксации каждого кристалла.</p>
+              <div class="p-2.5 border border-slate-300 bg-white">
+                <div class="font-bold text-slate-900 mb-0.5">4. Фиксация готовой картины</div>
+                <p>По завершении накройте выкладку листом бумаги или плёнкой и аккуратно прокатайте скалкой для надёжной фиксации кристаллов.</p>
               </div>
             </div>
           </div>
 
           <div>
-            <h3 class="text-base font-bold text-slate-900 mb-2.5">Ключ схемы и ведомость материалов DMC (${usedPalette.length} цветов)</h3>
-            <div class="overflow-hidden border border-slate-300 rounded-xl">
-              <table class="w-full text-xs text-left border-collapse">
-                <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
-                  <tr>
-                    <th class="py-2 px-3 border-r border-slate-200 w-14 text-center">Символ</th>
-                    <th class="py-2 px-3 border-r border-slate-200 w-24">Код DMC</th>
-                    <th class="py-2 px-3 border-r border-slate-200">Наименование оттенка</th>
-                    <th class="py-2 px-3 border-r border-slate-200 text-right w-24">Кол-во (шт.)</th>
-                    <th class="py-2 px-3 text-right w-28">Пакетов (+15%)</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-200">
-                  ${usedPalette.map(p => {
-                    const bags = Math.ceil((p.count * 1.15) / 200);
-                    return `
-                      <tr>
-                        <td class="py-1.5 px-3 border-r border-slate-200 text-center">
-                          <span class="inline-flex items-center justify-center w-6 h-6 rounded font-mono-code font-bold border border-slate-400"
-                                style="background-color: ${p.dmc.hex}; color: ${p.dmc.isDark ? "#fff" : "#000"}">
-                            ${p.symbol}
-                          </span>
-                        </td>
-                        <td class="py-1.5 px-3 border-r border-slate-200 font-mono-code font-bold">${p.dmc.code}</td>
-                        <td class="py-1.5 px-3 border-r border-slate-200">${p.dmc.name}</td>
-                        <td class="py-1.5 px-3 border-r border-slate-200 text-right font-mono-code">${p.count.toLocaleString("ru-RU")}</td>
-                        <td class="py-1.5 px-3 text-right font-mono-code font-bold">${bags}</td>
-                      </tr>
-                    `;
-                  }).join("")}
-                </tbody>
-              </table>
+            <div class="flex items-center justify-between mb-1.5">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Ведомость материалов и ключ символов DMC (${usedPalette.length} цветов)</h3>
+              <span class="text-[10px] text-slate-500">Расчёт пакетов: 200 страз/пак. с запасом +15%</span>
             </div>
+            <table class="w-full text-[11px] text-left border-collapse border border-slate-400">
+              <thead class="bg-slate-100 text-slate-800 font-bold border-b border-slate-400">
+                <tr>
+                  <th class="py-1.5 px-2 border-r border-slate-300 w-14 text-center">Симв.</th>
+                  <th class="py-1.5 px-2.5 border-r border-slate-300 w-24">Код DMC</th>
+                  <th class="py-1.5 px-2.5 border-r border-slate-300">Наименование оттенка</th>
+                  <th class="py-1.5 px-2.5 border-r border-slate-300 text-right w-24">Кол-во (шт.)</th>
+                  <th class="py-1.5 px-2.5 text-right w-24">Пакетов</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${usedPalette.map(p => {
+                  const bags = Math.ceil((p.count * 1.15) / 200);
+                  return `
+                    <tr>
+                      <td class="py-1 px-2 border-r border-slate-300 text-center">
+                        <span class="inline-flex items-center justify-center w-5 h-5 font-mono-code font-bold text-[10px] border border-slate-500"
+                              style="background-color: ${p.dmc.hex}; color: ${p.dmc.isDark ? "#fff" : "#000"}">
+                          ${p.symbol}
+                        </span>
+                      </td>
+                      <td class="py-1 px-2.5 border-r border-slate-300 font-mono-code font-bold">${p.dmc.code}</td>
+                      <td class="py-1 px-2.5 border-r border-slate-300">${p.dmc.name}</td>
+                      <td class="py-1 px-2.5 border-r border-slate-300 text-right font-mono-code">${p.count.toLocaleString("ru-RU")}</td>
+                      <td class="py-1 px-2.5 text-right font-mono-code font-bold">${bags}</td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
           </div>
-        </div>
+
+          <div class="border-t border-slate-300 pt-2 flex justify-between text-[10px] text-slate-500">
+            <span>Алмазная Мозаика Studio • Документ для печати</span>
+            <span>Стр. 1 из ${totalDocPages}</span>
+          </div>
+        </section>
 
         ${tiledPagesHtml}
       `;
@@ -2320,7 +2635,7 @@
       tCtx.fillStyle = "#ffffff";
       tCtx.fillRect(0, 0, w, h);
 
-      tCtx.fillStyle = "#475569";
+      tCtx.fillStyle = "#334155";
       tCtx.font = "bold 10px 'JetBrains Mono', monospace";
       tCtx.textAlign = "center";
       tCtx.textBaseline = "middle";
@@ -2407,6 +2722,67 @@
       window.print();
     }
 
+    async function exportDocumentPdf() {
+      const btn = document.getElementById("btn-export-pdf");
+      if (!window.jspdf || !window.html2canvas) {
+        showToast("Открываю системный диалог сохранения в PDF...");
+        window.print();
+        return;
+      }
+
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Сборка PDF...</span>`;
+      lucide.createIcons();
+
+      try {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+        const pages = document.querySelectorAll("#instruction-preview-body .doc-page");
+
+        for (let i = 0; i < pages.length; i++) {
+          const pageEl = pages[i];
+          const rendered = await window.html2canvas(pageEl, {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: "#ffffff"
+          });
+
+          const imgData = rendered.toDataURL("image/jpeg", 0.95);
+          const pageW = 210;
+          const pageH = 297;
+          const margin = 8;
+          const maxW = pageW - margin * 2;
+          const maxH = pageH - margin * 2;
+
+          let drawW = maxW;
+          let drawH = (rendered.height * drawW) / rendered.width;
+          if (drawH > maxH) {
+            drawH = maxH;
+            drawW = (rendered.width * drawH) / rendered.height;
+          }
+
+          const offsetX = (pageW - drawW) / 2;
+          const offsetY = margin;
+
+          if (i > 0) pdf.addPage();
+          pdf.addImage(imgData, "JPEG", offsetX, offsetY, drawW, drawH);
+        }
+
+        const baseName = (state.fileName || "Схема_DMC").replace(/\.[^/.]+$/, "");
+        pdf.save(`${baseName}_Документ_${state.paperFormat}_${state.cols}x${state.rows}.pdf`);
+        showToast("Многостраничный PDF-документ скачан!", "success");
+      } catch (err) {
+        console.error(err);
+        showToast("Открываю окно печати для сохранения PDF...");
+        window.print();
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        lucide.createIcons();
+      }
+    }
+
     function downloadHighResSchemePng() {
       const fullUrl = renderTileCanvasDataUrl(0, 0, state.cols, state.rows);
       const a = document.createElement("a");
@@ -2417,7 +2793,7 @@
     }
 
     // =========================================================================
-    // 9. UI CONTROL SETTERS & EVENT BINDINGS
+    // 10. UI CONTROL SETTERS & EVENT BINDINGS
     // =========================================================================
     function setFitMode(mode) {
       state.fitMode = mode;
@@ -2634,7 +3010,6 @@
       }
     }
 
-    // Sliders & Inputs Listeners
     document.getElementById("file-input").addEventListener("change", (e) => {
       if (e.target.files && e.target.files[0]) handleImageFile(e.target.files[0]);
     });
@@ -2706,7 +3081,7 @@
     });
 
     // =========================================================================
-    // 10. INITIALIZATION
+    // 11. INITIALIZATION
     // =========================================================================
     window.onload = () => {
       lucide.createIcons();
