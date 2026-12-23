@@ -523,10 +523,10 @@
             <h2 class="modal-title" style="font-size:19px;">Памятка косметолога</h2>
             <ul class="hint-list">
                 <li><strong>1. Пилинг:</strong> потрите тусклые/жирные участки кожи скраб-гелем до появления пенки.</li>
-                <li><strong>2. Ланцет:</strong> закрытые подкожные бугорки не выдавливаются сразу — аккуратно вскройте их ланцетом.</li>
-                <li><strong>3. Экстрактор (Ложка Уно):</strong> зажмите и удерживайте на чёрных точках (включая нос), прыщиках и вскрытых подкожных прыщах — смотрите в <strong>Макро-лупу ×2.4</strong>, как выходит содержимое!</li>
-                <li><strong>4. Пинцет:</strong> захватите и вытяните глубокие пробки и вросшие волоски.</li>
-                <li><strong>5. Примочки (Патчи):</strong> нажмите под левым и правым глазом, чтобы наложить охлаждающие патчи и убрать «енотовые» синяки и отёки.</li>
+                <li><strong>2. Ланцет:</strong> закрытые подкожные бугорки не выдавливаются сразу — наведите и аккуратно вскройте их ланцетом.</li>
+                <li><strong>3. Экстрактор (Ложка Уно):</strong> наведите и удерживайте на чёрных точках (включая нос), прыщиках и вскрытых подкожных прыщах — смотрите в <strong>Макро-лупу ×2.8</strong>, как прогибается кожа и выходит содержимое!</li>
+                <li><strong>4. Пинцет:</strong> захватите вросший волосок и <strong>физически тяните в любую сторону</strong> от поры, пока он не выйдет с луковицей!</li>
+                <li><strong>5. Примочки (Патчи):</strong> наведите под левым и правым глазом, чтобы наложить охлаждающие патчи и убрать «енотовые» синяки.</li>
                 <li><strong>6. Антисептик → Мазь → Сыворотка:</strong> обработайте покраснения тоником, успокойте мазью и нанесите финишную сыворотку!</li>
             </ul>
             <button class="primary-btn" id="btnCloseHint">Понятно, приступаю!</button>
@@ -840,14 +840,28 @@
                 octx.fillStyle = '#FFFFFF';
                 octx.fillRect(0, 0, 512, 512);
 
-                // High-res seamless organic skin grain & micropores
-                for (let i = 0; i < 4200; i++) {
+                // Subtle organic skin tone mottling (subsurface variation)
+                for (let i = 0; i < 180; i++) {
                     const x = Math.random() * 512;
                     const y = Math.random() * 512;
-                    const r = 0.5 + Math.random() * 1.1;
+                    const r = 10 + Math.random() * 24;
+                    const g = octx.createRadialGradient(x, y, 0, x, y, r);
+                    g.addColorStop(0, i % 2 === 0 ? 'rgba(205, 130, 110, 0.045)' : 'rgba(175, 118, 96, 0.035)');
+                    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    octx.fillStyle = g;
+                    octx.beginPath();
+                    octx.arc(x, y, r, 0, Math.PI * 2);
+                    octx.fill();
+                }
+
+                // High-res seamless organic skin grain & micropores
+                for (let i = 0; i < 4600; i++) {
+                    const x = Math.random() * 512;
+                    const y = Math.random() * 512;
+                    const r = 0.45 + Math.random() * 1.05;
                     octx.fillStyle = i % 3 === 0
-                        ? 'rgba(130, 82, 66, 0.14)'
-                        : 'rgba(180, 128, 108, 0.09)';
+                        ? 'rgba(130, 82, 66, 0.13)'
+                        : 'rgba(180, 128, 108, 0.085)';
                     octx.beginPath();
                     octx.arc(x, y, r, 0, Math.PI * 2);
                     octx.fill();
@@ -992,10 +1006,10 @@
                 state.winceTimer = 0;
                 state.relaxTimer = 0;
 
-                // 1. Under-eye "Raccoon Eyes" zones for Hydrogel Patches
+                // 1. Under-eye "Raccoon Eyes" zones strictly curving UNDER the eyes (infraorbital rim)
                 state.eyePatches = [
-                    { side: -1, x: -0.295, y: 0.025, status: 'dark', darkness: 1.0, timer: 0, fadeOut: 1.0 },
-                    { side: 1, x: 0.295, y: 0.025, status: 'dark', darkness: 1.0, timer: 0, fadeOut: 1.0 }
+                    { side: -1, x: -0.295, y: 0.085, status: 'dark', darkness: 1.0, timer: 0, fadeOut: 1.0 },
+                    { side: 1, x: 0.295, y: 0.085, status: 'dark', darkness: 1.0, timer: 0, fadeOut: 1.0 }
                 ];
 
                 // 2. Peeling patches
@@ -1025,6 +1039,8 @@
                             hairAngle: rand(-0.65, 0.65),
                             wormCurve: rand(-1, 1),
                             pullDist: 0,
+                            pullVecX: 0,
+                            pullVecY: -1,
                             pulse: 0,
                             springBack: 0
                         });
@@ -1043,6 +1059,8 @@
                         hairAngle: 0,
                         wormCurve: rand(-1, 1),
                         pullDist: 0,
+                        pullVecX: 0,
+                        pullVecY: -1,
                         pulse: 0,
                         springBack: 0
                     });
@@ -1088,10 +1106,10 @@
 
             function getRecommendedTool(counts) {
                 if (counts.peeling > 0) return { tool: 'peeling', text: 'Пилинг: потрите тусклые участки кожи мягкими движениями' };
-                if (counts.lancet > 0) return { tool: 'lancet', text: 'Ланцет: аккуратно вскройте закрытые подкожные бугорки' };
-                if (counts.extractor > 0) return { tool: 'extractor', text: 'Экстрактор: зажмите и выдавите чёрные точки и прыщики (лупа ×2.4)' };
-                if (counts.tweezers > 0) return { tool: 'tweezers', text: 'Пинцет: захватите и вытяните вросшие волоски и глубокие пробки' };
-                if (counts.patches > 0) return { tool: 'patches', text: 'Примочки: нажмите под глазами, чтобы убрать «енотовые» синяки' };
+                if (counts.lancet > 0) return { tool: 'lancet', text: 'Ланцет: наведите на закрытые подкожные бугорки для вскрытия' };
+                if (counts.extractor > 0) return { tool: 'extractor', text: 'Экстрактор: удерживайте на чёрных точках и прыщиках (лупа ×2.8)' };
+                if (counts.tweezers > 0) return { tool: 'tweezers', text: 'Пинцет: захватите волосок и тяните в любую сторону от поры!' };
+                if (counts.patches > 0) return { tool: 'patches', text: 'Примочки: наведите под глазами, чтобы убрать «енотовые» синяки' };
                 if (counts.antiseptic > 0) return { tool: 'antiseptic', text: 'Антисептик: обработайте воспалённые поры ватным диском' };
                 if (counts.ointment > 0) return { tool: 'ointment', text: 'Мазь: нанесите успокаивающий крем на покраснения' };
                 if (counts.serum > 0) return { tool: 'serum', text: 'Финиш! Нанесите сыворотку по лицу для эффекта «glass skin»' };
@@ -1233,17 +1251,18 @@
             }
 
             // =========================================================
-            // 8. PARTICLES & FEEDBACK
+            // 8. PARTICLES, FLOATERS & WRONG-TOOL FEEDBACK
             // =========================================================
-            function spawnParticles(x, y, color, count = 10, speedMult = 1) {
+            function spawnParticles(x, y, color, count = 8, speedScale = 1) {
                 for (let i = 0; i < count; i++) {
                     const a = Math.random() * Math.PI * 2;
-                    const spd = (30 + Math.random() * 85) * speedMult;
+                    const spd = (35 + Math.random() * 95) * speedScale;
                     state.particles.push({
-                        x, y,
+                        x,
+                        y,
                         vx: Math.cos(a) * spd,
-                        vy: Math.sin(a) * spd - 26,
-                        r: 2 + Math.random() * 3.0,
+                        vy: Math.sin(a) * spd - 30 * speedScale,
+                        r: 1.8 + Math.random() * 2.6,
                         color,
                         life: 0.45 + Math.random() * 0.35,
                         maxLife: 0.8
@@ -1253,30 +1272,36 @@
 
             function spawnFloater(x, y, text, color = '#463237') {
                 state.floaters.push({
-                    x: Math.max(95, Math.min(W - 95, x)),
-                    y: Math.max(44, y),
+                    x,
+                    y,
                     text,
                     color,
-                    life: 1.35
+                    life: 1.15
                 });
             }
 
-            function triggerWrongTool(sx, sy, msg) {
+            function triggerWrongTool(x, y, msg) {
                 sfx.error();
-                state.winceTimer = 0.65;
-                spawnFloater(sx, sy - 24, msg, '#BE123C');
+                state.winceTimer = 0.55;
+                spawnFloater(x, y - 22, msg, '#BE123C');
                 const sb = document.getElementById('statusBar');
                 sb.textContent = msg;
+                sb.classList.remove('good');
                 sb.classList.add('warn');
+                setTimeout(() => {
+                    sb.classList.remove('warn');
+                    updateToolTrayUI();
+                }, 1700);
             }
 
             // =========================================================
-            // 9. POINTER & TOUCH INTERACTION
+            // 9. POINTER & TOUCH INTERACTION (MOBILE HOVER-TO-ACT + MANUAL TWEEZER PULL)
             // =========================================================
             function getPointerPos(e) {
                 const rect = canvas.getBoundingClientRect();
                 const isTouch = e.pointerType === 'touch';
-                const offsetY = isTouch ? -28 : 0;
+                // Offset tool tip ~52px above finger on mobile so the finger never obscures the target
+                const offsetY = isTouch ? -52 : 0;
                 return {
                     x: e.clientX - rect.left,
                     y: e.clientY - rect.top + offsetY
@@ -1299,11 +1324,27 @@
 
             function findEyePatchAt(nx, ny) {
                 for (const ep of state.eyePatches) {
-                    if (Math.hypot(ep.x - nx, ep.y - ny) < 0.16) {
+                    if (Math.hypot(ep.x - nx, ep.y - ny) < 0.145) {
                         return ep;
                     }
                 }
                 return null;
+            }
+
+            function applyPatchIfHovering(nx, ny) {
+                const ep = findEyePatchAt(nx, ny);
+                if (ep && ep.status === 'dark') {
+                    ep.status = 'cooling';
+                    ep.timer = 0;
+                    sfx.coolPatch();
+                    state.relaxTimer = 0.7;
+                    const p = toScreen(ep.x, ep.y);
+                    spawnParticles(p.x, p.y, '#99F6E4', 10, 0.65);
+                    spawnFloater(p.x, p.y - 20, 'Охлаждение...', '#0D9488');
+                    updateHUD();
+                    return true;
+                }
+                return false;
             }
 
             function handleToolPress(sx, sy) {
@@ -1312,19 +1353,7 @@
                 const tool = state.activeTool;
 
                 if (tool === 'patches') {
-                    const ep = findEyePatchAt(n.x, n.y);
-                    if (ep) {
-                        if (ep.status === 'dark') {
-                            ep.status = 'cooling';
-                            ep.timer = 0;
-                            sfx.coolPatch();
-                            state.relaxTimer = 1.6;
-                            const p = toScreen(ep.x, ep.y);
-                            spawnParticles(p.x, p.y, '#99F6E4', 10, 0.65);
-                            spawnFloater(p.x, p.y - 20, 'Охлаждение...', '#0D9488');
-                            updateHUD();
-                        }
-                    } else {
+                    if (!applyPatchIfHovering(n.x, n.y) && state.pointerType !== 'touch') {
                         triggerWrongTool(sx, sy, 'Нажмите прямо под глазом!');
                     }
                     return;
@@ -1374,7 +1403,10 @@
                             state.activeTarget = b;
                             state.dragStartX = sx;
                             state.dragStartY = sy;
-                            state.holdProgress = 0.05;
+                            b.pullDist = 0.04;
+                            sfx.click();
+                            const p = toScreen(b.x, b.y);
+                            spawnFloater(p.x, p.y - 22, 'Тяни в сторону!', '#0284C7');
                         } else if (b.type === 'deep_pimple' && b.stage === 'active') {
                             triggerWrongTool(sx, sy, 'Сначала вскройте ланцетом!');
                         } else if (b.stage === 'active') {
@@ -1402,9 +1434,15 @@
             }
 
             function handleToolMove(sx, sy, dist) {
-                if (state.completed || dist < 1.5) return;
+                if (state.completed || dist < 0.8) return;
                 const n = toNorm(sx, sy);
                 const tool = state.activeTool;
+                const isTouch = state.pointerType === 'touch';
+
+                if (tool === 'patches') {
+                    if (isTouch) applyPatchIfHovering(n.x, n.y);
+                    return;
+                }
 
                 if (tool === 'peeling') {
                     let scrubbed = false;
@@ -1432,7 +1470,7 @@
                 }
 
                 if (tool === 'lancet') {
-                    const b = findBlemishAt(n.x, n.y, 0.045);
+                    const b = findBlemishAt(n.x, n.y, 0.055);
                     if (b && b.type === 'deep_pimple' && b.stage === 'active') {
                         b.stage = 'incised';
                         b.springBack = 0.75;
@@ -1445,11 +1483,64 @@
                     return;
                 }
 
-                if (tool === 'tweezers' && state.activeTarget) {
-                    const pull = Math.hypot(sx - state.dragStartX, sy - state.dragStartY);
-                    state.activeTarget.pullDist = Math.min(1, pull / (faceScale * 0.20));
-                    if (state.activeTarget.pullDist >= 1) {
-                        completeTweezersPluck(state.activeTarget);
+                if (tool === 'extractor') {
+                    // On mobile touch: automatically engage extractor on hover, release if finger slides off
+                    if (isTouch) {
+                        const b = findBlemishAt(n.x, n.y, 0.06);
+                        const valid = b && (((b.type === 'pimple' || b.type === 'blackhead') && b.stage === 'active') || (b.type === 'deep_pimple' && b.stage === 'incised'));
+                        if (valid) {
+                            if (state.activeTarget !== b) {
+                                state.activeTarget = b;
+                                state.holdProgress = 0.05;
+                            }
+                        } else if (state.activeTarget) {
+                            const curPos = toScreen(state.activeTarget.x, state.activeTarget.y);
+                            if (Math.hypot(sx - curPos.x, sy - curPos.y) > faceScale * 0.12) {
+                                state.activeTarget = null;
+                                state.holdProgress = 0;
+                            }
+                        }
+                    }
+                    return;
+                }
+
+                if (tool === 'tweezers') {
+                    // Mobile hover-to-grab: if not holding a hair yet, auto-grab when tip passes over an ingrown hair
+                    if (!state.activeTarget && isTouch) {
+                        const b = findBlemishAt(n.x, n.y, 0.068);
+                        if (b && b.type === 'ingrown' && b.stage === 'active') {
+                            state.activeTarget = b;
+                            state.dragStartX = sx;
+                            state.dragStartY = sy;
+                            b.pullDist = 0.04;
+                            sfx.click();
+                            const p = toScreen(b.x, b.y);
+                            spawnFloater(p.x, p.y - 22, 'Захвачено! Тяни в сторону', '#0284C7');
+                        }
+                    }
+
+                    // Manual pulling in ANY direction away from the pore!
+                    if (state.activeTarget && state.activeTarget.type === 'ingrown') {
+                        const b = state.activeTarget;
+                        const porePos = toScreen(b.x, b.y);
+                        const dx = sx - porePos.x;
+                        const dy = sy - porePos.y;
+                        const pullPx = Math.hypot(dx, dy);
+                        const thresholdPx = Math.max(52, Math.min(72, faceScale * 0.32));
+
+                        if (pullPx > 4) {
+                            b.pullVecX = dx / pullPx;
+                            b.pullVecY = dy / pullPx;
+                        }
+                        b.pullDist = Math.min(1, pullPx / thresholdPx);
+                        state.holdProgress = b.pullDist;
+
+                        if (b.pullDist > 0.15) {
+                            sfx.tension(b.pullDist);
+                        }
+                        if (b.pullDist >= 1) {
+                            completeTweezersPluck(b);
+                        }
                     }
                     return;
                 }
@@ -1525,15 +1616,32 @@
             }
 
             function completeTweezersPluck(b) {
+                const vx = b.pullVecX || Math.cos(b.hairAngle - 1.1);
+                const vy = b.pullVecY || Math.sin(b.hairAngle - 1.1);
                 b.stage = 'red_antiseptic';
                 b.pullDist = 0;
-                b.springBack = 0.9;
+                b.springBack = 1.0;
                 state.activeTarget = null;
                 state.holdProgress = 0;
                 sfx.pluck();
                 const p = toScreen(b.x, b.y);
+
+                // Flying plucked hair with pale root bulb!
+                state.poppedPlugs.push({
+                    x: p.x + vx * 10,
+                    y: p.y + vy * 10,
+                    vx: vx * 155 + rand(-25, 25),
+                    vy: vy * 155 - 75,
+                    rot: Math.atan2(vy, vx),
+                    vrot: rand(-7, 7),
+                    isHair: true,
+                    isBlackhead: false,
+                    life: 0.72,
+                    maxLife: 0.72
+                });
+
                 spawnParticles(p.x, p.y, '#94A3B8', 11, 0.85);
-                spawnFloater(p.x, p.y - 22, 'Вытянуто!', '#0284C7');
+                spawnFloater(p.x, p.y - 22, 'ЩЁЛК! Вытянуто!', '#0284C7');
                 updateHUD();
             }
 
@@ -1587,12 +1695,12 @@
 
                 state.blinkTimer -= dt;
                 if (state.blinkTimer <= 0) {
-                    if (!state.isBlinking) {
+                    if (state.isBlinking) {
+                        state.isBlinking = false;
+                        state.blinkTimer = 2.4 + Math.random() * 2.6;
+                    } else {
                         state.isBlinking = true;
                         state.blinkTimer = 0.13;
-                    } else {
-                        state.isBlinking = false;
-                        state.blinkTimer = 2.4 + Math.random() * 2.8;
                     }
                 }
 
@@ -1625,18 +1733,13 @@
                 }
                 if (patchChanged) updateHUD();
 
-                // Active squeezing / plucking hold progress
+                // Active squeezing hold progress (extractor only — tweezers are 100% manual pull!)
                 if (state.pointerDown && state.activeTarget) {
                     if (state.activeTool === 'extractor') {
                         state.holdProgress += dt * 1.45; // smooth ~0.7s emergence so you can see the worm/head!
                         state.winceTimer = Math.max(state.winceTimer, 0.12);
                         sfx.tension(state.holdProgress);
                         if (state.holdProgress >= 1) completeExtractorPop(state.activeTarget);
-                    } else if (state.activeTool === 'tweezers') {
-                        state.holdProgress += dt * 1.65;
-                        state.activeTarget.pullDist = Math.max(state.activeTarget.pullDist, state.holdProgress);
-                        sfx.tension(state.holdProgress);
-                        if (state.holdProgress >= 1) completeTweezersPluck(state.activeTarget);
                     }
                 }
 
@@ -1740,97 +1843,6 @@
                 ctx.closePath();
                 ctx.fill();
                 ctx.restore();
-            }
-
-            function drawRaccoonDarkCircles(R) {
-                for (const ep of state.eyePatches) {
-                    if (ep.darkness <= 0.01) continue;
-                    const ex = ep.x * R;
-                    const ey = ep.y * R;
-                    ctx.save();
-                    ctx.globalAlpha = ep.darkness;
-
-                    // Deep purple-brown under-eye bruise ("Raccoon eye")
-                    const g = ctx.createRadialGradient(ex, ey, R * 0.02, ex, ey, R * 0.165);
-                    g.addColorStop(0, 'rgba(92, 52, 78, 0.56)');
-                    g.addColorStop(0.55, 'rgba(116, 70, 88, 0.34)');
-                    g.addColorStop(1, 'rgba(116, 70, 88, 0)');
-                    ctx.fillStyle = g;
-                    ctx.beginPath();
-                    ctx.ellipse(ex, ey + R * 0.008, R * 0.165, R * 0.088, ep.side * -0.14, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    // Puffiness crease under the eye bag
-                    ctx.strokeStyle = 'rgba(104, 58, 76, 0.34)';
-                    ctx.lineWidth = Math.max(1.4, R * 0.010);
-                    ctx.lineCap = 'round';
-                    ctx.beginPath();
-                    ctx.moveTo(ex - ep.side * R * 0.11, ey + R * 0.02);
-                    ctx.quadraticCurveTo(ex, ey + R * 0.072, ex + ep.side * R * 0.11, ey + R * 0.005);
-                    ctx.stroke();
-
-                    ctx.restore();
-                }
-            }
-
-            function drawHydrogelEyePatches(R) {
-                for (const ep of state.eyePatches) {
-                    if (ep.status === 'dark' || ep.fadeOut <= 0.01) continue;
-                    const ex = ep.x * R;
-                    const ey = ep.y * R + R * 0.015;
-                    const liftY = (1 - ep.fadeOut) * R * 0.08;
-
-                    ctx.save();
-                    ctx.translate(ex, ey - liftY);
-                    ctx.scale(ep.side, 1);
-                    ctx.globalAlpha = ep.fadeOut * 0.88;
-
-                    // Crescent hydrogel patch shape
-                    const pg = ctx.createLinearGradient(-R * 0.14, -R * 0.05, R * 0.16, R * 0.09);
-                    pg.addColorStop(0, 'rgba(153, 246, 228, 0.78)');
-                    pg.addColorStop(0.5, 'rgba(204, 251, 241, 0.86)');
-                    pg.addColorStop(1, 'rgba(94, 234, 212, 0.72)');
-                    ctx.fillStyle = pg;
-                    ctx.strokeStyle = 'rgba(20, 184, 166, 0.65)';
-                    ctx.lineWidth = 1.4;
-
-                    ctx.beginPath();
-                    ctx.moveTo(-R * 0.135, -R * 0.032);
-                    ctx.bezierCurveTo(-R * 0.04, R * 0.005, R * 0.06, -R * 0.01, R * 0.155, -R * 0.055);
-                    ctx.bezierCurveTo(R * 0.175, R * 0.035, R * 0.08, R * 0.105, -R * 0.03, R * 0.085);
-                    ctx.bezierCurveTo(-R * 0.12, R * 0.068, -R * 0.16, R * 0.01, -R * 0.135, -R * 0.032);
-                    ctx.closePath();
-                    ctx.fill();
-                    ctx.stroke();
-
-                    // Glossy moisture droplets on the hydrogel
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-                    ctx.beginPath();
-                    ctx.ellipse(-R * 0.04, R * 0.03, R * 0.035, R * 0.012, -0.2, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.beginPath();
-                    ctx.arc(R * 0.075, R * 0.015, R * 0.012, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    // Cooling progress ring
-                    if (ep.status === 'cooling') {
-                        ctx.scale(ep.side, 1); // unflip for arc
-                        const pct = Math.min(1, ep.timer / 2.5);
-                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-                        ctx.lineWidth = 2.6;
-                        ctx.beginPath();
-                        ctx.arc(0, R * 0.02, R * 0.052, 0, Math.PI * 2);
-                        ctx.stroke();
-
-                        ctx.strokeStyle = '#0D9488';
-                        ctx.lineCap = 'round';
-                        ctx.beginPath();
-                        ctx.arc(0, R * 0.02, R * 0.052, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2);
-                        ctx.stroke();
-                    }
-
-                    ctx.restore();
-                }
             }
 
             function drawRealisticEye(side, eyeX, eyeY, R, c, isWincing, isClosed) {
@@ -2090,23 +2102,40 @@
             }
 
             /**
-             * Draws crisp vector micropores around the active area when rendered inside the ×2.8 Vector Macro Loupe.
+             * Draws clean, soft back hair silhouette without extra strand lines.
              */
-            function drawVectorMicropores(target, R) {
-                if (!target) return;
-                const bx = target.x * R;
-                const by = target.y * R;
-                const seedBase = Math.abs(Math.round(target.x * 1000 + target.y * 1000));
+            function drawRealisticHairBack(R, c) {
+                const hairGrad = ctx.createLinearGradient(0, -R * 1.08, 0, R * 0.95);
+                hairGrad.addColorStop(0, c.hairLight);
+                hairGrad.addColorStop(0.45, c.hair);
+                hairGrad.addColorStop(1, c.hairDark);
+                ctx.fillStyle = hairGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, -R * 1.08);
+                ctx.bezierCurveTo(R * 0.74, -R * 1.08, R * 0.88, -R * 0.55, R * 0.80, R * 0.15);
+                ctx.bezierCurveTo(R * 0.77, R * 0.55, R * 0.64, R * 0.92, R * 0.44, R * 1.15);
+                ctx.lineTo(-R * 0.44, R * 1.15);
+                ctx.bezierCurveTo(-R * 0.64, R * 0.92, -R * 0.77, R * 0.55, -R * 0.80, R * 0.15);
+                ctx.bezierCurveTo(-R * 0.88, -R * 0.55, -R * 0.74, -R * 1.08, 0, -R * 1.08);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            /**
+             * Crisp vector micropores drawn around the active target inside the ×2.8 Macro Loupe.
+             */
+            function drawVectorMicropores(focusTarget, R) {
+                if (!focusTarget) return;
+                const fx = focusTarget.x * R;
+                const fy = focusTarget.y * R;
                 ctx.save();
-                for (let i = 0; i < 42; i++) {
-                    const h1 = Math.sin(seedBase + i * 12.9898) * 43758.5453;
-                    const h2 = Math.sin(seedBase + i * 78.233) * 24634.6345;
-                    const a = (h1 - Math.floor(h1)) * Math.PI * 2;
-                    const d = (0.04 + (h2 - Math.floor(h2)) * 0.22) * R;
-                    const px = bx + Math.cos(a) * d;
-                    const py = by + Math.sin(a) * d;
-                    const pr = (0.0022 + ((i % 3) * 0.0009)) * R;
-                    ctx.fillStyle = i % 2 === 0 ? 'rgba(128, 78, 62, 0.16)' : 'rgba(155, 98, 80, 0.11)';
+                for (let i = 0; i < 28; i++) {
+                    const ang = i * 2.39996;
+                    const dist = (0.045 + (i % 7) * 0.022) * R;
+                    const px = fx + Math.cos(ang) * dist;
+                    const py = fy + Math.sin(ang) * dist;
+                    const pr = (0.0022 + (i % 3) * 0.0009) * R;
+                    ctx.fillStyle = i % 2 === 0 ? 'rgba(135, 84, 68, 0.16)' : 'rgba(165, 112, 92, 0.12)';
                     ctx.beginPath();
                     ctx.arc(px, py, pr, 0, Math.PI * 2);
                     ctx.fill();
@@ -2115,284 +2144,374 @@
             }
 
             /**
-             * Draws a single blemish INCLUDING realistic skin depression/blanching, tension creases,
-             * doming, emerging sebum worm / pimple head, and elastic spring-back!
+             * Traces an anatomical infraorbital crescent strictly UNDER the eye
+             * with clear separation from the lower lash line.
              */
-            function drawBlemishWithPhysics(b, R, isLoupe = false) {
+            function traceUnderEyeCrescent(side, R) {
+                const ex = side * R * 0.295;
+                const eyeY = -R * 0.08;
+                const innerX = ex - side * R * 0.145;
+                const outerX = ex + side * R * 0.165;
+                const topY = eyeY + R * 0.088;
+
+                ctx.beginPath();
+                ctx.moveTo(innerX, topY + R * 0.012);
+                ctx.bezierCurveTo(
+                    ex - side * R * 0.04, topY + R * 0.056,
+                    ex + side * R * 0.08, topY + R * 0.048,
+                    outerX, topY - R * 0.008
+                );
+                ctx.bezierCurveTo(
+                    ex + side * R * 0.13, topY + R * 0.145,
+                    ex - side * R * 0.06, topY + R * 0.165,
+                    innerX, topY + R * 0.012
+                );
+                ctx.closePath();
+            }
+
+            /**
+             * Draws tired purple-brown under-eye dark circles ("raccoon eyes")
+             * strictly along the infraorbital arc below the eyes.
+             */
+            function drawRaccoonDarkCircles(R) {
+                for (const ep of state.eyePatches) {
+                    if (ep.darkness <= 0.01) continue;
+                    const d = ep.darkness;
+                    const cx = ep.side * R * 0.295;
+                    const cy = R * 0.068;
+
+                    ctx.save();
+                    traceUnderEyeCrescent(ep.side, R);
+                    ctx.clip();
+
+                    const g1 = ctx.createRadialGradient(cx, cy - R * 0.01, R * 0.02, cx, cy + R * 0.01, R * 0.17);
+                    g1.addColorStop(0, `rgba(92, 62, 86, ${0.46 * d})`);
+                    g1.addColorStop(0.55, `rgba(116, 76, 94, ${0.30 * d})`);
+                    g1.addColorStop(1, 'rgba(116, 76, 94, 0)');
+                    ctx.fillStyle = g1;
+                    ctx.fillRect(cx - R * 0.25, cy - R * 0.15, R * 0.5, R * 0.3);
+
+                    // Subtle lower tear-trough puffiness crease
+                    ctx.strokeStyle = `rgba(104, 66, 76, ${0.26 * d})`;
+                    ctx.lineWidth = Math.max(1.2, R * 0.01);
+                    ctx.beginPath();
+                    ctx.moveTo(cx - ep.side * R * 0.12, cy + R * 0.03);
+                    ctx.quadraticCurveTo(cx, cy + R * 0.085, cx + ep.side * R * 0.13, cy + R * 0.02);
+                    ctx.stroke();
+
+                    ctx.restore();
+                }
+            }
+
+            /**
+             * Draws translucent cooling hydrogel patches strictly under the eyes.
+             */
+            function drawHydrogelEyePatches(R) {
+                for (const ep of state.eyePatches) {
+                    if (ep.status === 'dark') continue;
+                    const alpha = ep.status === 'cooling' ? 1.0 : ep.fadeOut;
+                    if (alpha <= 0.01) continue;
+
+                    const cx = ep.side * R * 0.295;
+                    const cy = R * 0.068;
+
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    traceUnderEyeCrescent(ep.side, R);
+
+                    const patchGrad = ctx.createLinearGradient(cx, cy - R * 0.05, cx, cy + R * 0.12);
+                    patchGrad.addColorStop(0, 'rgba(204, 251, 241, 0.86)');
+                    patchGrad.addColorStop(0.55, 'rgba(94, 234, 212, 0.68)');
+                    patchGrad.addColorStop(1, 'rgba(45, 212, 191, 0.78)');
+                    ctx.fillStyle = patchGrad;
+                    ctx.fill();
+
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+                    ctx.lineWidth = 1.4;
+                    ctx.stroke();
+
+                    // Glossy gel highlight & condensation droplets
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+                    ctx.beginPath();
+                    ctx.ellipse(cx + ep.side * R * 0.02, cy + R * 0.025, R * 0.055, R * 0.014, ep.side * -0.18, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.arc(cx - ep.side * R * 0.05, cy + R * 0.04, R * 0.009, 0, Math.PI * 2);
+                    ctx.arc(cx + ep.side * R * 0.06, cy + R * 0.035, R * 0.007, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Cooling progress bar pill
+                    if (ep.status === 'cooling') {
+                        const pct = Math.min(1, ep.timer / 2.5);
+                        const bw = R * 0.16;
+                        const bh = 4;
+                        ctx.fillStyle = 'rgba(15, 118, 110, 0.35)';
+                        ctx.fillRect(cx - bw / 2, cy + R * 0.065, bw, bh);
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(cx - bw / 2, cy + R * 0.065, bw * pct, bh);
+                    }
+
+                    ctx.restore();
+                }
+            }
+
+            /**
+             * Renders each blemish with realistic skin indentation, blanching,
+             * compression wrinkles, emerging sebum/head, or manual tweezer skin-tenting.
+             */
+            function drawBlemishWithPhysics(b, R, isLoupe) {
                 const bx = b.x * R;
                 const by = b.y * R;
-                const isBeingWorked = state.pointerDown && state.activeTarget === b;
-                const prog = isBeingWorked ? Math.min(1, state.holdProgress) : 0;
-                const spring = b.springBack > 0 ? Math.sin(b.springBack * Math.PI * 2.5) * b.springBack * 0.18 : 0;
-                const br = b.r * R * (1 + b.pulse * 0.25 + spring);
+                const br = b.r * R;
+                const c = state.client;
 
-                if (state.hoveredTarget === b && state.pointerType !== 'touch' && !isBeingWorked && !isLoupe) {
-                    ctx.strokeStyle = 'rgba(212, 101, 133, 0.65)';
-                    ctx.lineWidth = 1.8;
-                    ctx.beginPath();
-                    ctx.arc(bx, by, br + 6, 0, Math.PI * 2);
-                    ctx.stroke();
-                }
+                const isSqueezing = state.pointerDown && state.activeTarget === b && state.activeTool === 'extractor';
+                const isPulling = state.pointerDown && state.activeTarget === b && state.activeTool === 'tweezers';
+                const p = isSqueezing ? Math.min(1, state.holdProgress) : 0;
+                const pull = isPulling ? Math.min(1, b.pullDist) : 0;
 
-                // Elastic spring-back ripple right after pop / pluck / incision
-                if (b.springBack > 0.02) {
-                    const sbR = br * (1.5 + (1 - b.springBack) * 1.1);
-                    ctx.strokeStyle = `rgba(215, 130, 125, ${b.springBack * 0.32})`;
-                    ctx.lineWidth = Math.max(1.2, br * 0.22);
-                    ctx.beginPath();
-                    ctx.arc(bx, by, sbR, 0, Math.PI * 2);
-                    ctx.stroke();
-                }
+                ctx.save();
 
-                // =========================================================
-                // REALISTIC SKIN DEPRESSION & DEFORMATION (EXTRACTOR)
-                // =========================================================
-                if (isBeingWorked && state.activeTool === 'extractor') {
-                    const loopR = br * (1.52 - prog * 0.12);
-                    const outerRidgeR = loopR * 1.65;
-
-                    // 1. Outer hyperemia (pinkish swollen ridge around the pressed metal loop)
-                    const hyperG = ctx.createRadialGradient(bx, by, loopR * 0.85, bx, by, outerRidgeR);
-                    hyperG.addColorStop(0, `rgba(210, 58, 86, ${0.18 + prog * 0.34})`);
-                    hyperG.addColorStop(0.55, `rgba(232, 92, 118, ${0.12 + prog * 0.20})`);
-                    hyperG.addColorStop(1, 'rgba(232, 92, 118, 0)');
-                    ctx.fillStyle = hyperG;
-                    ctx.beginPath();
-                    ctx.arc(bx, by, outerRidgeR, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    // 2. Specular highlight on the stretched outer skin ridge (bottom-right)
-                    ctx.strokeStyle = `rgba(255, 245, 240, ${0.22 + prog * 0.42})`;
-                    ctx.lineWidth = Math.max(1.8, br * 0.38);
-                    ctx.beginPath();
-                    ctx.arc(bx + br * 0.12, by + br * 0.14, loopR * 1.16, 0.15, Math.PI * 0.92);
-                    ctx.stroke();
-
-                    // 3. Radial skin compression creases pulling inward toward the pore
-                    ctx.save();
-                    ctx.strokeStyle = `rgba(122, 68, 58, ${0.12 + prog * 0.28})`;
-                    ctx.lineWidth = Math.max(0.9, br * 0.12);
-                    ctx.lineCap = 'round';
-                    for (let i = 0; i < 6; i++) {
-                        const ang = (i * Math.PI) / 3 + 0.35;
-                        const rStart = loopR * (1.58 - prog * 0.12);
-                        const rEnd = loopR * 1.04;
-                        ctx.beginPath();
-                        ctx.moveTo(bx + Math.cos(ang) * rStart, by + Math.sin(ang) * rStart);
-                        ctx.quadraticCurveTo(
-                            bx + Math.cos(ang + 0.08) * ((rStart + rEnd) * 0.5),
-                            by + Math.sin(ang + 0.08) * ((rStart + rEnd) * 0.5),
-                            bx + Math.cos(ang) * rEnd,
-                            by + Math.sin(ang) * rEnd
-                        );
-                        ctx.stroke();
-                    }
-                    ctx.restore();
-
-                    // 4. Blanching (skin paling directly under the pressed metal ring)
-                    ctx.strokeStyle = `rgba(255, 244, 236, ${0.28 + prog * 0.46})`;
-                    ctx.lineWidth = Math.max(2.2, br * 0.46);
-                    ctx.beginPath();
-                    ctx.arc(bx, by, loopR, 0, Math.PI * 2);
-                    ctx.stroke();
-
-                    // 5. Concave inner shadow of the skin depression under the loop
-                    ctx.strokeStyle = `rgba(110, 56, 48, ${0.22 + prog * 0.38})`;
-                    ctx.lineWidth = Math.max(1.5, br * 0.28);
-                    ctx.beginPath();
-                    ctx.arc(bx, by, loopR * 0.88, Math.PI * 0.95, Math.PI * 2.05);
-                    ctx.stroke();
-
-                    // 6. Central doming highlight (skin bulging up inside the loop)
-                    const domeG = ctx.createRadialGradient(
-                        bx - br * 0.18, by - br * 0.20, br * 0.06,
-                        bx, by, loopR * 0.82
-                    );
-                    domeG.addColorStop(0, `rgba(255, 250, 246, ${0.24 + prog * 0.44})`);
-                    domeG.addColorStop(0.65, `rgba(235, 160, 150, ${0.08 + prog * 0.14})`);
-                    domeG.addColorStop(1, 'rgba(130, 68, 58, 0.12)');
-                    ctx.fillStyle = domeG;
-                    ctx.beginPath();
-                    ctx.arc(bx, by, loopR * 0.82, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    // 7. Crisp vector metallic Uno-spoon loop pressing into the skin
-                    ctx.strokeStyle = '#B88424';
-                    ctx.lineWidth = Math.max(2.0, br * 0.30);
-                    ctx.beginPath();
-                    ctx.arc(bx, by, loopR, 0, Math.PI * 2);
-                    ctx.stroke();
-
-                    ctx.strokeStyle = 'rgba(255, 250, 224, 0.85)';
-                    ctx.lineWidth = Math.max(0.8, br * 0.10);
-                    ctx.beginPath();
-                    ctx.arc(bx - br * 0.04, by - br * 0.04, loopR, Math.PI * 1.05, Math.PI * 1.85);
-                    ctx.stroke();
-                }
-
+                // 1. Post-extraction inflamed / disinfected stages
                 if (b.stage === 'red_antiseptic' || b.stage === 'red_ointment') {
-                    const rg = ctx.createRadialGradient(bx, by, 1, bx, by, br * 1.25);
-                    rg.addColorStop(0, b.stage === 'red_antiseptic' ? 'rgba(220, 38, 72, 0.52)' : 'rgba(244, 114, 182, 0.34)');
-                    rg.addColorStop(1, 'rgba(244, 114, 182, 0)');
-                    ctx.fillStyle = rg;
+                    const spring = b.springBack || 0;
+                    const rad = br * (1.28 + spring * 0.25);
+                    const isAntisepticDone = b.stage === 'red_ointment';
+
+                    const redGrad = ctx.createRadialGradient(bx, by, br * 0.1, bx, by, rad);
+                    redGrad.addColorStop(0, isAntisepticDone ? 'rgba(236, 134, 150, 0.55)' : 'rgba(214, 72, 92, 0.72)');
+                    redGrad.addColorStop(0.65, isAntisepticDone ? 'rgba(240, 152, 166, 0.24)' : 'rgba(224, 96, 114, 0.32)');
+                    redGrad.addColorStop(1, 'rgba(224, 96, 114, 0)');
+                    ctx.fillStyle = redGrad;
                     ctx.beginPath();
-                    ctx.arc(bx, by, br * 1.25, 0, Math.PI * 2);
+                    ctx.arc(bx, by, rad, 0, Math.PI * 2);
                     ctx.fill();
 
-                    if (b.stage === 'red_antiseptic') {
-                        ctx.fillStyle = 'rgba(136, 19, 55, 0.45)';
-                        ctx.beginPath();
-                        ctx.arc(bx, by, br * 0.22, 0, Math.PI * 2);
-                        ctx.fill();
-                    }
+                    // Tiny open pore center
+                    ctx.fillStyle = isAntisepticDone ? 'rgba(180, 92, 102, 0.45)' : 'rgba(150, 44, 58, 0.65)';
+                    ctx.beginPath();
+                    ctx.arc(bx, by, Math.max(1.2, br * 0.24), 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.restore();
                     return;
                 }
 
-                if (b.type === 'blackhead') {
-                    const poreDilate = 1 + prog * 0.42;
-                    ctx.fillStyle = 'rgba(115, 76, 66, 0.44)';
+                // 2. Skin Deformation & Indentation Physics when pressing Extractor
+                if (p > 0.01) {
+                    const indentR = br * (2.35 - p * 0.28);
+
+                    // Outer hyperemic pink rim (blood rush around pressed area)
+                    const rimG = ctx.createRadialGradient(bx, by, indentR * 0.55, bx, by, indentR * 1.45);
+                    rimG.addColorStop(0, `rgba(218, 92, 108, ${0.38 * p})`);
+                    rimG.addColorStop(0.65, `rgba(228, 118, 132, ${0.22 * p})`);
+                    rimG.addColorStop(1, 'rgba(228, 118, 132, 0)');
+                    ctx.fillStyle = rimG;
                     ctx.beginPath();
-                    ctx.arc(bx, by, br * 0.90 * poreDilate, 0, Math.PI * 2);
+                    ctx.arc(bx, by, indentR * 1.45, 0, Math.PI * 2);
                     ctx.fill();
 
-                    if (isBeingWorked && state.activeTool === 'extractor' && prog > 0.04) {
-                        const len = br * (0.65 + prog * 4.5);
-                        const tremor = Math.sin(state.clock * 32) * br * 0.28 * prog;
-                        const tipX = bx + b.wormCurve * len * 0.34 + tremor;
+                    // Concave depression shadow under the Uno loop
+                    const depG = ctx.createRadialGradient(bx + indentR * 0.12, by + indentR * 0.14, indentR * 0.15, bx, by, indentR);
+                    depG.addColorStop(0, `rgba(118, 68, 56, ${0.34 * p})`);
+                    depG.addColorStop(0.7, `rgba(138, 86, 72, ${0.18 * p})`);
+                    depG.addColorStop(1, 'rgba(138, 86, 72, 0)');
+                    ctx.fillStyle = depG;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, indentR, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Pressure blanching (pale ring where metal loop compresses capillaries)
+                    ctx.strokeStyle = `rgba(255, 246, 240, ${0.52 * p})`;
+                    ctx.lineWidth = Math.max(1.6, br * 0.45);
+                    ctx.beginPath();
+                    ctx.arc(bx, by, indentR * 0.78, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    // 6 Radial compression wrinkles converging toward the pore
+                    ctx.strokeStyle = `rgba(128, 76, 62, ${0.30 * p})`;
+                    ctx.lineWidth = isLoupe ? 0.9 : 1.1;
+                    ctx.lineCap = 'round';
+                    for (let i = 0; i < 6; i++) {
+                        const a = (i / 6) * Math.PI * 2 + 0.3;
+                        ctx.beginPath();
+                        ctx.moveTo(bx + Math.cos(a) * indentR * 0.58, by + Math.sin(a) * indentR * 0.58);
+                        ctx.lineTo(bx + Math.cos(a) * indentR * 1.12, by + Math.sin(a) * indentR * 1.12);
+                        ctx.stroke();
+                    }
+
+                    // Metal Extractor Uno Loop visual pressing onto the skin
+                    ctx.strokeStyle = '#D99A26';
+                    ctx.lineWidth = Math.max(1.6, br * 0.28);
+                    ctx.beginPath();
+                    ctx.arc(bx, by, indentR * 0.78, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // 3. Render by Blemish Type
+                if (b.type === 'blackhead') {
+                    // Subtle pore rim
+                    ctx.fillStyle = 'rgba(136, 86, 72, 0.28)';
+                    ctx.beginPath();
+                    ctx.arc(bx, by, br * (0.92 + p * 0.25), 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (p > 0.05) {
+                        // Emerging curved creamy sebum worm with dark oxidized tip!
+                        const len = br * (0.4 + p * 2.45);
+                        const curve = b.wormCurve * br * (0.3 + p * 0.85);
+                        const tipX = bx + curve * 0.7;
                         const tipY = by - len;
 
-                        // Sebum plug body
-                        ctx.strokeStyle = '#F6E7C8';
-                        ctx.lineWidth = Math.max(2.6, br * 0.72);
+                        ctx.strokeStyle = '#F5E6C4';
+                        ctx.lineWidth = Math.max(2.2, br * (0.62 + p * 0.25));
                         ctx.lineCap = 'round';
                         ctx.beginPath();
                         ctx.moveTo(bx, by);
-                        ctx.quadraticCurveTo(bx - b.wormCurve * len * 0.24, by - len * 0.55, tipX, tipY);
+                        ctx.quadraticCurveTo(bx + curve, by - len * 0.5, tipX, tipY);
                         ctx.stroke();
 
-                        // 3D shading + moist highlight along the emerging plug
-                        ctx.strokeStyle = 'rgba(175, 138, 88, 0.45)';
-                        ctx.lineWidth = Math.max(1.0, br * 0.24);
+                        // Wet specular highlight along sebum plug
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+                        ctx.lineWidth = Math.max(0.8, br * 0.16);
                         ctx.beginPath();
-                        ctx.moveTo(bx + br * 0.14, by);
-                        ctx.quadraticCurveTo(bx - b.wormCurve * len * 0.24 + br * 0.14, by - len * 0.55, tipX + br * 0.12, tipY);
+                        ctx.moveTo(bx - br * 0.1, by - len * 0.15);
+                        ctx.quadraticCurveTo(bx + curve - br * 0.1, by - len * 0.52, tipX - br * 0.1, tipY + br * 0.15);
                         ctx.stroke();
 
-                        // Dark oxidized head at the tip
+                        // Dark oxidized cap at the tip
                         ctx.fillStyle = '#2B2123';
                         ctx.beginPath();
-                        ctx.arc(tipX, tipY, Math.max(1.8, br * 0.44), 0, Math.PI * 2);
+                        ctx.arc(tipX, tipY, Math.max(1.5, br * 0.44), 0, Math.PI * 2);
                         ctx.fill();
                     } else {
-                        ctx.fillStyle = '#302628';
+                        // Resting blackhead dot inside pore
+                        ctx.fillStyle = '#312628';
                         ctx.beginPath();
-                        ctx.arc(bx, by, br * 0.48, 0, Math.PI * 2);
+                        ctx.arc(bx, by, Math.max(1.6, br * 0.48), 0, Math.PI * 2);
                         ctx.fill();
                     }
-                } else if (b.type === 'pimple' || (b.type === 'deep_pimple' && b.stage === 'incised')) {
-                    const wg = ctx.createRadialGradient(bx, by, 1, bx, by, br * (1.25 + prog * 0.35));
-                    wg.addColorStop(0, 'rgba(220, 48, 78, 0.72)');
-                    wg.addColorStop(1, 'rgba(220, 48, 78, 0)');
-                    ctx.fillStyle = wg;
+                } else if (b.type === 'pimple' || b.type === 'deep_pimple') {
+                    const isDeepClosed = b.type === 'deep_pimple' && b.stage === 'active';
+                    const isIncised = b.type === 'deep_pimple' && b.stage === 'incised';
+                    const pulseScale = 1 + (b.pulse || 0) * 0.25;
+
+                    // Inflamed halo
+                    const haloR = br * (1.65 + p * 0.35) * pulseScale;
+                    const inflG = ctx.createRadialGradient(bx, by, br * 0.15, bx, by, haloR);
+                    inflG.addColorStop(0, isDeepClosed ? 'rgba(198, 62, 84, 0.82)' : 'rgba(222, 76, 94, 0.78)');
+                    inflG.addColorStop(0.6, 'rgba(232, 108, 122, 0.34)');
+                    inflG.addColorStop(1, 'rgba(232, 108, 122, 0)');
+                    ctx.fillStyle = inflG;
                     ctx.beginPath();
-                    ctx.arc(bx, by, br * (1.25 + prog * 0.35), 0, Math.PI * 2);
+                    ctx.arc(bx, by, haloR, 0, Math.PI * 2);
                     ctx.fill();
 
-                    if (isBeingWorked && state.activeTool === 'extractor' && prog > 0.04) {
-                        const headR = br * (0.48 + prog * 0.78);
-                        const rise = prog * br * 1.15;
-                        ctx.fillStyle = '#FEF9E7';
+                    if (isDeepClosed) {
+                        // Swollen subcutaneous nodule (glossy tight skin, no open whitehead yet)
+                        const bumpG = ctx.createRadialGradient(bx - br * 0.25, by - br * 0.25, br * 0.08, bx, by, br * 0.95);
+                        bumpG.addColorStop(0, '#F7B7BF');
+                        bumpG.addColorStop(0.65, '#D46A7A');
+                        bumpG.addColorStop(1, '#A64152');
+                        ctx.fillStyle = bumpG;
                         ctx.beginPath();
-                        ctx.ellipse(bx, by - rise * 0.55, headR * 0.85, headR, 0, 0, Math.PI * 2);
+                        ctx.arc(bx, by, br * 0.88 * pulseScale, 0, Math.PI * 2);
                         ctx.fill();
 
-                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
                         ctx.beginPath();
-                        ctx.arc(bx - headR * 0.22, by - rise * 0.65 - headR * 0.2, headR * 0.28, 0, Math.PI * 2);
+                        ctx.ellipse(bx - br * 0.25, by - br * 0.25, br * 0.26, br * 0.15, -0.5, 0, Math.PI * 2);
                         ctx.fill();
                     } else {
-                        ctx.fillStyle = '#FFFBEB';
+                        // Ready-to-pop whitehead (either regular pimple or incised deep pimple)
+                        const headR = br * (0.46 + p * 0.58);
+                        ctx.fillStyle = '#FFFCE8';
                         ctx.beginPath();
-                        ctx.arc(bx, by, br * 0.45, 0, Math.PI * 2);
+                        ctx.arc(bx, by - p * br * 0.35, headR, 0, Math.PI * 2);
                         ctx.fill();
 
-                        if (b.type === 'deep_pimple' && b.stage === 'incised') {
-                            ctx.strokeStyle = '#881337';
-                            ctx.lineWidth = 1.5;
+                        // Wet sheen on swelling head
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                        ctx.beginPath();
+                        ctx.arc(bx - headR * 0.28, by - p * br * 0.35 - headR * 0.28, headR * 0.28, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        if (isIncised && p < 0.15) {
+                            // Tiny micro-incision slit
+                            ctx.strokeStyle = '#9F1239';
+                            ctx.lineWidth = Math.max(1.0, br * 0.12);
                             ctx.beginPath();
-                            ctx.moveTo(bx - br * 0.32, by - br * 0.12);
-                            ctx.lineTo(bx + br * 0.32, by + br * 0.12);
+                            ctx.moveTo(bx - br * 0.32, by - br * 0.1);
+                            ctx.lineTo(bx + br * 0.32, by + br * 0.1);
                             ctx.stroke();
                         }
                     }
-                } else if (b.type === 'deep_pimple') {
-                    const cg = ctx.createRadialGradient(bx - br * 0.2, by - br * 0.2, 1, bx, by, br * 1.28);
-                    cg.addColorStop(0, '#FDA4AF');
-                    cg.addColorStop(0.58, '#DC2648');
-                    cg.addColorStop(1, 'rgba(220, 38, 72, 0)');
-                    ctx.fillStyle = cg;
-                    ctx.beginPath();
-                    ctx.arc(bx, by, br * 1.28, 0, Math.PI * 2);
-                    ctx.fill();
                 } else if (b.type === 'ingrown') {
-                    const pull = b.pullDist;
+                    // Subtle follicle redness
+                    const fg = ctx.createRadialGradient(bx, by, 1, bx, by, br * 1.35);
+                    fg.addColorStop(0, 'rgba(212, 92, 108, 0.55)');
+                    fg.addColorStop(1, 'rgba(212, 92, 108, 0)');
+                    ctx.fillStyle = fg;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, br * 1.35, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    const vx = pull > 0.02 ? b.pullVecX : Math.cos(b.hairAngle - 1.15);
+                    const vy = pull > 0.02 ? b.pullVecY : Math.sin(b.hairAngle - 1.15);
+
+                    // Skin tenting cone along pull vector!
                     if (pull > 0.04) {
-                        // Blanching + tension creases + skin tenting cone while pulling with tweezers
-                        const tentX = bx + Math.cos(b.hairAngle - 1.1) * pull * R * 0.06;
-                        const tentY = by + Math.sin(b.hairAngle - 1.1) * pull * R * 0.06;
+                        const tentLen = br * (0.8 + pull * 1.65);
+                        const px = -vy;
+                        const py = vx;
+                        const baseW = br * (1.15 - pull * 0.25);
 
-                        ctx.fillStyle = `rgba(255, 242, 234, ${pull * 0.48})`;
+                        ctx.fillStyle = c.skinLight;
                         ctx.beginPath();
-                        ctx.arc(bx, by, br * (1.2 + pull * 0.4), 0, Math.PI * 2);
-                        ctx.fill();
-
-                        ctx.fillStyle = 'rgba(218, 134, 126, 0.58)';
-                        ctx.beginPath();
-                        ctx.moveTo(bx - br * 0.95, by);
-                        ctx.lineTo(tentX, tentY);
-                        ctx.lineTo(bx + br * 0.95, by);
+                        ctx.moveTo(bx + px * baseW, by + py * baseW);
+                        ctx.quadraticCurveTo(bx + vx * tentLen * 0.55, by + vy * tentLen * 0.55, bx + vx * tentLen, by + vy * tentLen);
+                        ctx.quadraticCurveTo(bx + vx * tentLen * 0.55, by + vy * tentLen * 0.55, bx - px * baseW, by - py * baseW);
                         ctx.closePath();
                         ctx.fill();
 
-                        ctx.strokeStyle = `rgba(130, 74, 62, ${pull * 0.35})`;
-                        ctx.lineWidth = 1.0;
+                        // Pale blanching at pulled tip
+                        ctx.fillStyle = `rgba(255, 248, 244, ${0.55 * pull})`;
                         ctx.beginPath();
-                        ctx.moveTo(bx - br * 1.4, by + br * 0.3);
-                        ctx.lineTo(bx - br * 0.4, by);
-                        ctx.moveTo(bx + br * 1.4, by + br * 0.3);
-                        ctx.lineTo(bx + br * 0.4, by);
-                        ctx.stroke();
+                        ctx.arc(bx + vx * tentLen * 0.85, by + vy * tentLen * 0.85, br * 0.45, 0, Math.PI * 2);
+                        ctx.fill();
                     }
 
-                    ctx.fillStyle = 'rgba(165, 96, 70, 0.35)';
-                    ctx.beginPath();
-                    ctx.arc(bx, by, br, 0, Math.PI * 2);
-                    ctx.fill();
+                    // Emerging dark ingrown hair shaft
+                    const hairLen = br * (1.35 + pull * 2.6);
+                    const rootX = bx + vx * (pull * br * 1.1);
+                    const rootY = by + vy * (pull * br * 1.1);
+                    const tipX = rootX + vx * hairLen;
+                    const tipY = rootY + vy * hairLen;
 
-                    const pullOffset = pull * R * 0.11;
-                    ctx.strokeStyle = '#2B1D20';
-                    ctx.lineWidth = 2.0;
+                    ctx.strokeStyle = '#24181B';
+                    ctx.lineWidth = Math.max(1.5, br * 0.22);
                     ctx.lineCap = 'round';
                     ctx.beginPath();
-                    ctx.moveTo(bx, by);
-                    ctx.lineTo(
-                        bx + Math.cos(b.hairAngle - 1.1) * (br * 1.2 + pullOffset),
-                        by + Math.sin(b.hairAngle - 1.1) * (br * 1.2 + pullOffset)
+                    ctx.moveTo(rootX, rootY);
+                    ctx.quadraticCurveTo(
+                        (rootX + tipX) * 0.5 - vy * br * (0.45 * (1 - pull)),
+                        (rootY + tipY) * 0.5 + vx * br * (0.45 * (1 - pull)),
+                        tipX,
+                        tipY
                     );
                     ctx.stroke();
 
-                    if (pull > 0.45) {
-                        ctx.fillStyle = '#FDE68A';
+                    // Pale hair root bulb appearing right before pluck!
+                    if (pull > 0.65) {
+                        ctx.fillStyle = '#FEF3C7';
                         ctx.beginPath();
-                        ctx.arc(bx, by, br * 0.36, 0, Math.PI * 2);
-                        ctx.fill();
-                    } else {
-                        ctx.fillStyle = '#261A1D';
-                        ctx.beginPath();
-                        ctx.arc(bx, by, br * 0.34, 0, Math.PI * 2);
+                        ctx.arc(rootX, rootY, br * 0.26 * ((pull - 0.65) / 0.35), 0, Math.PI * 2);
                         ctx.fill();
                     }
                 }
+
+                ctx.restore();
             }
 
             /**
@@ -2408,21 +2527,8 @@
                 ctx.save();
                 ctx.translate(faceCX, faceCY);
 
-                // 2. Back Hair Silhouette
-                const hairGrad = ctx.createLinearGradient(0, -R * 1.05, 0, R * 0.85);
-                hairGrad.addColorStop(0, c.hairLight);
-                hairGrad.addColorStop(0.5, c.hair);
-                hairGrad.addColorStop(1, c.hairDark);
-                ctx.fillStyle = hairGrad;
-                ctx.beginPath();
-                ctx.moveTo(0, -R * 1.06);
-                ctx.bezierCurveTo(R * 0.72, -R * 1.06, R * 0.86, -R * 0.55, R * 0.78, R * 0.15);
-                ctx.bezierCurveTo(R * 0.75, R * 0.55, R * 0.62, R * 0.90, R * 0.42, R * 1.12);
-                ctx.lineTo(-R * 0.42, R * 1.12);
-                ctx.bezierCurveTo(-R * 0.62, R * 0.90, -R * 0.75, R * 0.55, -R * 0.78, R * 0.15);
-                ctx.bezierCurveTo(-R * 0.86, -R * 0.55, -R * 0.72, -R * 1.06, 0, -R * 1.06);
-                ctx.closePath();
-                ctx.fill();
+                // 2. Back Hair Volume & Layered Strands
+                drawRealisticHairBack(R, c);
 
                 // 3. Neck, Clavicles & Shoulders
                 const neckGrad = ctx.createLinearGradient(0, R * 0.72, 0, R * 1.38);
@@ -2565,7 +2671,7 @@
                 ctx.stroke();
                 ctx.restore();
 
-                // 7. "Raccoon Eyes" Dark Circles
+                // 7. "Raccoon Eyes" Dark Circles (strictly curving under the eyes)
                 drawRaccoonDarkCircles(R);
 
                 // 8. Eyes, Eyebrows, Nose & Lips
@@ -2751,24 +2857,36 @@
                 // Pass 1: Main Full-Screen Vector Face Scene
                 renderFaceScene(ctx, { isLoupe: false });
 
-                // 13. Fading Cream / Foam / Serum Strokes
-                for (const s of state.creamStrokes) {
-                    ctx.fillStyle = `rgba(${s.color}, ${s.alpha})`;
+                // 13. Soft Cream / Peeling Foam Strokes
+                for (const cs of state.creamStrokes) {
+                    ctx.fillStyle = `rgba(${cs.color}, ${Math.max(0, cs.alpha)})`;
                     ctx.beginPath();
-                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.arc(cs.x, cs.y, cs.r, 0, Math.PI * 2);
                     ctx.fill();
                 }
 
-                // Pass 2: Pure Vector ×2.8 Macro Loupe (Zero Pixelation!)
+                // 14. Pass 2: Crisp ×2.8 Vector Macro Loupe
                 drawMacroLoupe();
 
-                // 15. Flying Popped Sebum Plugs / Droplets
+                // 15. Flying Popped Sebum Plugs / Droplets / Plucked Hairs
                 for (const pl of state.poppedPlugs) {
                     ctx.save();
                     ctx.translate(pl.x, pl.y);
                     ctx.rotate(pl.rot);
                     ctx.globalAlpha = Math.max(0, pl.life / pl.maxLife);
-                    if (pl.isBlackhead) {
+                    if (pl.isHair) {
+                        ctx.strokeStyle = '#2B1D20';
+                        ctx.lineWidth = 2.0;
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(-7, 0);
+                        ctx.lineTo(7, 0);
+                        ctx.stroke();
+                        ctx.fillStyle = '#FEF3C7';
+                        ctx.beginPath();
+                        ctx.arc(-7, 0, 2.2, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (pl.isBlackhead) {
                         ctx.strokeStyle = '#F5E6C4';
                         ctx.lineWidth = 3.5;
                         ctx.lineCap = 'round';
