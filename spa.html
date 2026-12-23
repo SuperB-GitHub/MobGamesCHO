@@ -1,0 +1,2925 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#FFF9F6">
+    <title>Студия Сияния: Реалистичная СПА-чистка лица</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: linear-gradient(160deg, #FFF9F6 0%, #FAF0EB 50%, #F5E9E2 100%);
+            font-family: 'Nunito', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #463237;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Glassmorphism Top HUD */
+        .top-hud {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+            background: rgba(255, 255, 255, 0.80);
+            border-bottom: 1px solid rgba(224, 190, 178, 0.45);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 4px 20px rgba(128, 86, 78, 0.06);
+            z-index: 20;
+        }
+
+        .hud-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            height: 38px;
+            padding: 0 13px;
+            border-radius: 14px;
+            border: 1px solid rgba(224, 190, 178, 0.65);
+            background: rgba(255, 255, 255, 0.94);
+            color: #593E45;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(128, 86, 78, 0.06);
+            transition: transform 0.12s, background 0.15s, border-color 0.15s;
+            white-space: nowrap;
+        }
+
+        .hud-btn:hover {
+            background: #FFFFFF;
+            border-color: #DF93A7;
+        }
+
+        .hud-btn:active {
+            transform: scale(0.95);
+        }
+
+        .hud-btn.icon-only {
+            width: 38px;
+            padding: 0;
+            font-size: 15px;
+        }
+
+        .hud-center {
+            flex: 1;
+            min-width: 0;
+            max-width: 360px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .client-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .client-name {
+            color: #463237;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .purity-pct {
+            color: #D46585;
+            font-variant-numeric: tabular-nums;
+            flex-shrink: 0;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 9px;
+            border-radius: 999px;
+            background: rgba(212, 101, 133, 0.14);
+            overflow: hidden;
+            box-shadow: inset 0 1px 2px rgba(128, 86, 78, 0.1);
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #F098B1 0%, #E37496 55%, #6DC29C 100%);
+            transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .hud-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .coins-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 38px;
+            padding: 0 12px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #FFF7E0 0%, #FDECC2 100%);
+            border: 1px solid rgba(226, 179, 84, 0.55);
+            color: #9A6712;
+            font-size: 13px;
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+            box-shadow: 0 2px 8px rgba(217, 160, 56, 0.12);
+        }
+
+        /* Main Canvas Stage */
+        .stage-wrap {
+            flex: 1;
+            position: relative;
+            width: 100%;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        #spaCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            cursor: none;
+        }
+
+        /* Floating Soft Status Pill */
+        .status-bar {
+            position: absolute;
+            left: 50%;
+            bottom: 12px;
+            transform: translateX(-50%);
+            max-width: calc(100% - 24px);
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.90);
+            border: 1px solid rgba(224, 190, 178, 0.65);
+            color: #593E45;
+            font-size: 13px;
+            font-weight: 700;
+            text-align: center;
+            pointer-events: none;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 8px 24px rgba(128, 86, 78, 0.12);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            z-index: 10;
+            transition: border-color 0.2s, color 0.2s, background 0.2s;
+        }
+
+        .status-bar.warn {
+            background: #FFF1F2;
+            border-color: #FDA4AF;
+            color: #BE123C;
+        }
+
+        .status-bar.good {
+            background: #ECFDF5;
+            border-color: #6EE7B7;
+            color: #047857;
+        }
+
+        /* Bottom Glassmorphism Tool Tray */
+        .tool-tray-wrap {
+            flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.86);
+            border-top: 1px solid rgba(224, 190, 178, 0.5);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            padding: 10px 8px max(12px, env(safe-area-inset-bottom));
+            box-shadow: 0 -6px 24px rgba(128, 86, 78, 0.06);
+            z-index: 20;
+        }
+
+        .tool-tray {
+            display: flex;
+            align-items: stretch;
+            justify-content: flex-start;
+            gap: 8px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 5px 4px 2px;
+        }
+
+        .tool-tray::-webkit-scrollbar {
+            display: none;
+        }
+
+        @media (min-width: 720px) {
+            .tool-tray {
+                justify-content: center;
+            }
+        }
+
+        .tool-btn {
+            position: relative;
+            flex: 0 0 auto;
+            width: 78px;
+            min-height: 70px;
+            padding: 8px 4px 7px;
+            border-radius: 18px;
+            border: 1.5px solid rgba(224, 190, 178, 0.5);
+            background: rgba(255, 255, 255, 0.95);
+            color: #674B52;
+            font-family: inherit;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            cursor: pointer;
+            box-shadow: 0 3px 10px rgba(128, 86, 78, 0.06);
+            transition: transform 0.14s, border-color 0.16s, background 0.16s, box-shadow 0.16s;
+        }
+
+        .tool-btn:active {
+            transform: scale(0.94);
+        }
+
+        .tool-btn.active {
+            background: linear-gradient(180deg, #FFF5F8 0%, #FDE8EE 100%);
+            border-color: #E07898;
+            color: #9A3856;
+            box-shadow: 0 6px 18px rgba(224, 120, 152, 0.25);
+            transform: translateY(-3px);
+        }
+
+        .tool-btn.recommended:not(.active) {
+            border-color: #6DC29C;
+            animation: pulseRec 1.9s infinite;
+        }
+
+        @keyframes pulseRec {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(109, 194, 156, 0.42); }
+            50% { box-shadow: 0 0 0 6px rgba(109, 194, 156, 0); }
+        }
+
+        .tool-icon {
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .tool-label {
+            font-size: 11px;
+            font-weight: 800;
+            line-height: 1.1;
+            text-align: center;
+        }
+
+        .tool-badge {
+            position: absolute;
+            top: -6px;
+            right: -4px;
+            min-width: 21px;
+            height: 21px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #EF7D9E 0%, #D6577D 100%);
+            color: #FFFFFF;
+            font-size: 11px;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #FFFFFF;
+            box-shadow: 0 2px 8px rgba(214, 87, 125, 0.35);
+        }
+
+        .tool-badge.done {
+            background: linear-gradient(135deg, #4ADE80 0%, #16A34A 100%);
+            box-shadow: 0 2px 8px rgba(22, 163, 74, 0.3);
+            font-size: 11px;
+        }
+
+        /* Light Spa Modals */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(70, 50, 55, 0.38);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 50;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 410px;
+            border-radius: 28px;
+            background: linear-gradient(180deg, #FFFFFF 0%, #FFF8F5 100%);
+            border: 1.5px solid rgba(224, 190, 178, 0.7);
+            padding: 26px 22px;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(107, 66, 75, 0.2);
+            animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.92) translateY(14px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .stars-row {
+            font-size: 34px;
+            letter-spacing: 6px;
+            color: #F5B841;
+            text-shadow: 0 4px 14px rgba(245, 184, 65, 0.4);
+            margin-bottom: 6px;
+        }
+
+        .modal-title {
+            margin: 0 0 6px;
+            font-size: 22px;
+            font-weight: 900;
+            color: #463237;
+        }
+
+        .modal-quote {
+            margin: 0 0 18px;
+            font-size: 14px;
+            line-height: 1.45;
+            color: #7A5C64;
+            font-style: italic;
+        }
+
+        .reward-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            background: #FFF2EC;
+            border: 1px solid rgba(224, 190, 178, 0.55);
+            border-radius: 18px;
+            padding: 14px;
+            margin-bottom: 18px;
+        }
+
+        .reward-item-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: #8A6B73;
+            margin-bottom: 2px;
+        }
+
+        .reward-item-val {
+            font-size: 20px;
+            font-weight: 900;
+            color: #C27816;
+        }
+
+        .primary-btn {
+            width: 100%;
+            height: 50px;
+            border: none;
+            border-radius: 16px;
+            background: linear-gradient(135deg, #EC7E9F 0%, #D66084 100%);
+            color: #FFFFFF;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 10px 24px rgba(214, 96, 132, 0.32);
+            transition: transform 0.12s, filter 0.15s;
+        }
+
+        .primary-btn:hover {
+            filter: brightness(1.04);
+        }
+
+        .primary-btn:active {
+            transform: scale(0.97);
+        }
+
+        .hint-list {
+            text-align: left;
+            font-size: 12.2px;
+            line-height: 1.44;
+            color: #593E45;
+            margin: 12px 0 16px;
+            padding: 0;
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            max-height: 55vh;
+            overflow-y: auto;
+        }
+
+        .hint-list li {
+            background: #FFF4F0;
+            padding: 8px 11px;
+            border-radius: 12px;
+            border: 1px solid rgba(224, 190, 178, 0.45);
+        }
+
+        .hint-list strong {
+            color: #C74B71;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Frosted Glass HUD -->
+    <header class="top-hud">
+        <button class="hud-btn" onclick="window.location.href='index.html'">← Портал</button>
+
+        <div class="hud-center">
+            <div class="client-row">
+                <span class="client-name" id="hudClientName">Клиент #1 • Анна</span>
+                <span class="purity-pct" id="hudPurityPct">0%</span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" id="hudProgressFill"></div>
+            </div>
+        </div>
+
+        <div class="hud-right">
+            <div class="coins-pill" id="hudCoins">✦ 0 ₽</div>
+            <button class="hud-btn icon-only" id="btnSound" title="Звук">♪</button>
+            <button class="hud-btn icon-only" id="btnHint" title="Памятка косметолога">?</button>
+        </div>
+    </header>
+
+    <!-- Main Interactive Face Canvas -->
+    <main class="stage-wrap">
+        <canvas id="spaCanvas"></canvas>
+        <div class="status-bar" id="statusBar">Пилинг: потрите тусклые участки кожи мягкими движениями</div>
+    </main>
+
+    <!-- Bottom Touch-Friendly Tool Tray (8 Tools, No Nose Strip) -->
+    <footer class="tool-tray-wrap">
+        <div class="tool-tray" id="toolTray"></div>
+    </footer>
+
+    <!-- Completion Modal -->
+    <div class="modal-backdrop" id="winModal">
+        <div class="modal-card">
+            <div class="stars-row">★★★</div>
+            <h2 class="modal-title" id="winTitle">Процедура завершена!</h2>
+            <p class="modal-quote" id="winQuote">«Кожа просто бархатная, а синяки под глазами исчезли! Спасибо!»</p>
+            <div class="reward-box">
+                <div>
+                    <div class="reward-item-label">Чистота кожи</div>
+                    <div class="reward-item-val" style="color:#16A34A;">100%</div>
+                </div>
+                <div>
+                    <div class="reward-item-label">Оплата + чаевые</div>
+                    <div class="reward-item-val" id="winReward">+200 ₽</div>
+                </div>
+                <div>
+                    <div class="reward-item-label">Клиентов</div>
+                    <div class="reward-item-val" id="winClientsCount" style="color:#D46585;">1</div>
+                </div>
+            </div>
+            <button class="primary-btn" id="btnNextClient">Следующий клиент →</button>
+        </div>
+    </div>
+
+    <!-- Hint Modal -->
+    <div class="modal-backdrop" id="hintModal">
+        <div class="modal-card">
+            <h2 class="modal-title" style="font-size:19px;">Памятка косметолога</h2>
+            <ul class="hint-list">
+                <li><strong>1. Пилинг:</strong> потрите тусклые/жирные участки кожи скраб-гелем до появления пенки.</li>
+                <li><strong>2. Ланцет:</strong> закрытые подкожные бугорки не выдавливаются сразу — аккуратно вскройте их ланцетом.</li>
+                <li><strong>3. Экстрактор (Ложка Уно):</strong> зажмите и удерживайте на чёрных точках (включая нос), прыщиках и вскрытых подкожных прыщах — смотрите в <strong>Макро-лупу ×2.4</strong>, как выходит содержимое!</li>
+                <li><strong>4. Пинцет:</strong> захватите и вытяните глубокие пробки и вросшие волоски.</li>
+                <li><strong>5. Примочки (Патчи):</strong> нажмите под левым и правым глазом, чтобы наложить охлаждающие патчи и убрать «енотовые» синяки и отёки.</li>
+                <li><strong>6. Антисептик → Мазь → Сыворотка:</strong> обработайте покраснения тоником, успокойте мазью и нанесите финишную сыворотку!</li>
+            </ul>
+            <button class="primary-btn" id="btnCloseHint">Понятно, приступаю!</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * СТУДИЯ СИЯНИЯ: РЕАЛИСТИЧНАЯ СПА-ЧИСТКА ЛИЦА
+         * Однофайловая HTML5 Canvas игра для ПК и смартфонов.
+         * Особенности:
+         *  - Анатомически пропорциональное женское лицо (1 : 1.38) с процедурной микротекстурой кожи
+         *  - «Енотовые глаза» (тёмные круги и отёчность) и охлаждающие гидрогелевые примочки (патчи)
+         *  - Детальная физика выдавливания: вдавливание кожи, вылезающий стержень комедона / содержимое прыща,
+         *    вылет пробки с «чпоком», натяжение кожи пинцетом и круговая Макро-лупа (×2.4)
+         *  - 8 инструментов (без полоски для носа), 4 клиента, ASMR-звук (Web Audio API), автосохранение
+         */
+        (() => {
+            // =========================================================
+            // 1. PERSISTENCE (SAFE LOCALSTORAGE)
+            // =========================================================
+            const STORAGE_KEY = 'spa_radiance_realistic_v4';
+            const save = { coins: 0, clientsServed: 0, clientIndex: 0 };
+
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed.coins === 'number') {
+                        save.coins = parsed.coins;
+                        save.clientsServed = parsed.clientsServed || 0;
+                        save.clientIndex = parsed.clientIndex || 0;
+                    }
+                }
+            } catch (e) {}
+
+            function persistSave() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+                } catch (e) {}
+            }
+
+            // =========================================================
+            // 2. PROCEDURAL ASMR AUDIO (WEB AUDIO API)
+            // =========================================================
+            const sfx = {
+                ctx: null,
+                muted: false,
+                lastScrub: 0,
+                lastTension: 0,
+                init() {
+                    if (!this.ctx) {
+                        const AC = window.AudioContext || window.webkitAudioContext;
+                        if (AC) this.ctx = new AC();
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(() => {});
+                    }
+                },
+                toggle() {
+                    this.muted = !this.muted;
+                    document.getElementById('btnSound').textContent = this.muted ? 'OFF' : '♪';
+                },
+                tone(freq, dur, vol = 0.09, type = 'sine', slideTo = null, delay = 0) {
+                    if (this.muted || !this.ctx) return;
+                    try {
+                        const t0 = this.ctx.currentTime + delay;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = type;
+                        osc.frequency.setValueAtTime(freq, t0);
+                        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+                        gain.gain.setValueAtTime(vol, t0);
+                        gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(t0);
+                        osc.stop(t0 + dur + 0.01);
+                    } catch (e) {}
+                },
+                noise(dur, vol = 0.04, filterFreq = 1800) {
+                    if (this.muted || !this.ctx) return;
+                    try {
+                        const len = Math.floor(this.ctx.sampleRate * dur);
+                        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+                        const data = buf.getChannelData(0);
+                        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+                        const src = this.ctx.createBufferSource();
+                        src.buffer = buf;
+                        const filt = this.ctx.createBiquadFilter();
+                        filt.type = 'bandpass';
+                        filt.frequency.value = filterFreq;
+                        const gain = this.ctx.createGain();
+                        gain.gain.value = vol;
+                        src.connect(filt);
+                        filt.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        src.start();
+                    } catch (e) {}
+                },
+                scrub() {
+                    const now = performance.now();
+                    if (now - this.lastScrub < 95) return;
+                    this.lastScrub = now;
+                    this.noise(0.08, 0.036, 2200);
+                },
+                tension(progress) {
+                    const now = performance.now();
+                    if (now - this.lastTension < 110) return;
+                    this.lastTension = now;
+                    this.tone(180 + progress * 240, 0.08, 0.035, 'sine', 210 + progress * 270);
+                },
+                snip() {
+                    this.tone(1240, 0.05, 0.08, 'triangle', 460);
+                    this.noise(0.035, 0.035, 3400);
+                },
+                pop() {
+                    this.tone(240, 0.09, 0.14, 'sine', 820);
+                    this.tone(560, 0.065, 0.08, 'triangle', 1080, 0.02);
+                    this.noise(0.04, 0.04, 2400);
+                },
+                pluck() {
+                    this.tone(360, 0.12, 0.11, 'triangle', 920);
+                },
+                coolPatch() {
+                    this.noise(0.28, 0.045, 3200);
+                    this.tone(620, 0.22, 0.06, 'sine', 880);
+                },
+                dab() {
+                    this.tone(720, 0.08, 0.07, 'sine', 1020);
+                    this.noise(0.06, 0.02, 2800);
+                },
+                cream() {
+                    const now = performance.now();
+                    if (now - this.lastScrub < 115) return;
+                    this.lastScrub = now;
+                    this.noise(0.09, 0.026, 860);
+                },
+                error() {
+                    this.tone(210, 0.13, 0.11, 'triangle', 140);
+                },
+                win() {
+                    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((n, i) => {
+                        this.tone(n, 0.28, 0.09, 'sine', null, i * 0.08);
+                    });
+                },
+                click() {
+                    this.tone(760, 0.04, 0.05, 'sine');
+                }
+            };
+
+            // =========================================================
+            // 3. 8 SPA TOOLS (NO NOSE STRIP) & 4 CLIENTS
+            // =========================================================
+            const TOOLS = [
+                {
+                    id: 'peeling',
+                    name: 'Пилинг',
+                    svg: `<svg viewBox="0 0 28 28" width="26" height="26" fill="none"><circle cx="14" cy="14" r="9.5" fill="#E0F2FE" stroke="#60A5FA" stroke-width="1.8"/><circle cx="11" cy="11.5" r="2.2" fill="#FFFFFF"/><circle cx="16.5" cy="10.5" r="1.4" fill="#93C5FD"/><circle cx="15.5" cy="16.5" r="2.4" fill="#BAE6FD"/><circle cx="10.5" cy="16.5" r="1.3" fill="#FFFFFF"/></svg>`
+                },
+                {
+                    id: 'lancet',
+                    name: 'Ланцет',
+                    svg: `<svg viewBox="0 0 28 28" width="26" height="26" fill="none"><path d="M6 22L18.5 9.5" stroke="#94A3B8" stroke-width="2.6" stroke-linecap="round"/><path d="M17.5 10.5L23.5 4.5L21 11.5L17.5 10.5Z" fill="#E0F2FE" stroke="#38BDF8" stroke-width="1.3"/><path d="M5 23L10.5 17.5" stroke="#F080A0" stroke-width="4.2" stroke-linecap="round"/></svg>`
+                },
+                {
+                    id: 'extractor',
+                    name: 'Экстрактор',
+                    svg: `<svg viewBox="0 0 28 28" width="26" height="26" fill="none"><path d="M6 22L17 11" stroke="#94A3B8" stroke-width="2.6" stroke-linecap="round"/><path d="M5.5 22.5L10.5 17.5" stroke="#E2B354" stroke-width="4" stroke-linecap="round"/><circle cx="20.2" cy="7.8" r="3.6" fill="#FFFBEB" stroke="#D99A26" stroke-width="2"/></svg>`
+                },
+                {
+                    id: 'tweezers',
+                    name: 'Пинцет',
+                    svg: `<svg viewBox="0 0 28 28" width="26" height="26" fill="none"><path d="M6 21.5L21.5 6" stroke="#64748B" stroke-width="2.1" stroke-linecap="round"/><path d="M8 23L22.5 9.5" stroke="#94A3B8" stroke-width="2.1" stroke-linecap="round"/><circle cx="7" cy="22" r="2.4" fill="#F080A0"/></svg>`
+                },
+                {
+                    id: 'patches',
+                    name: 'Примочки',
+                    svg: `<svg viewBox="0 0 28 28" width="26" height="26" fill="none"><path d="M5 13.5C5 18.8 9.2 22 14.5 22C19.2 22 23 19.2 23 15.2C23 13.4 21.6 12.2 19.8 12.6C17.2 13.2 15.2 14.2 12.4 13.6C9.8 13.0 8.2 11.2 6.5 11.8C5.5 12.1 5 12.7 5 13.5Z" fill="#CCFBF1" stroke="#14B8A6" stroke-width="1.8"/><circle cx="11" cy="17.2" r="1.4" fill="#FFFFFF"/><circle cx="16.5" cy="17.8" r="1.1" fill="#5EEAD4"/></svg>`
+                },
+                {
+                    id: 'antiseptic',
+                    name: 'Антисептик',
+                    svg: `<svg viewBox="0 0 28 28" width="26" height="26" fill="none"><circle cx="14" cy="14" r="8.5" fill="#EFF6FF" stroke="#7DD3FC" stroke-width="1.8"/><path d="M14 9.5C14 9.5 10.5 13.5 10.5 16C10.5 17.9 12.1 19.5 14 19.5C15.9 19.5 17.5 17.9 17.5 16C17.5 13.5 14 9.5 14 9.5Z" fill="#38BDF8" fill-opacity="0.35" stroke="#0EA5E9" stroke-width="1.5"/></svg>`
+                },
+                {
+                    id: 'ointment',
+                    name: 'Мазь',
+                    svg: `<svg viewBox="0 0 28 28" width="26" height="26" fill="none"><rect x="7" y="10" width="14" height="12.5" rx="3.5" fill="#ECFDF5" stroke="#52B788" stroke-width="1.8"/><path d="M11 10V7.2H17V10" stroke="#74C69D" stroke-width="1.8"/><path d="M14 13.2V19.2M11 16.2H17" stroke="#40916C" stroke-width="2" stroke-linecap="round"/></svg>`
+                },
+                {
+                    id: 'serum',
+                    name: 'Сыворотка',
+                    svg: `<svg viewBox="0 0 28 28" width="26" height="26" fill="none"><path d="M14 5C14 5 8 12.5 8 17C8 20.3 10.7 23 14 23C17.3 23 20 20.3 20 17C20 12.5 14 5 14 5Z" fill="#FEF3C7" stroke="#EAB308" stroke-width="1.8"/><circle cx="12" cy="17" r="1.6" fill="#FFFFFF"/></svg>`
+                }
+            ];
+
+            const CLIENTS = [
+                {
+                    name: 'Анна',
+                    skinHighlight: '#FFF2EA',
+                    skinLight: '#FBE3D4',
+                    skin: '#F2CEB8',
+                    skinMid: '#E3B69C',
+                    skinShadow: '#C8957B',
+                    blush: 'rgba(232, 128, 146, 0.22)',
+                    hair: '#876B53',
+                    hairDark: '#5A4433',
+                    hairLight: '#A8896E',
+                    brow: '#6B523E',
+                    eyeOuter: '#49635B',
+                    eyeInner: '#82A699',
+                    headband: '#F2E5DF',
+                    headbandShadow: '#D7C3BA',
+                    towel: '#F7EFEA',
+                    lipUpper: '#CC767D',
+                    lipLower: '#E09299',
+                    lipLine: '#9E4F58',
+                    jawTaper: 1.0,
+                    quote: '«Кожа просто бархатная, а синяки под глазами исчезли! Спасибо!»',
+                    counts: { pimple: 3, blackhead: 3, noseBlackhead: 5, deep_pimple: 2, ingrown: 1, peeling: 3 }
+                },
+                {
+                    name: 'София',
+                    skinHighlight: '#F9E6D6',
+                    skinLight: '#EED1B8',
+                    skin: '#DFB99B',
+                    skinMid: '#CCA07F',
+                    skinShadow: '#AE8061',
+                    blush: 'rgba(218, 114, 122, 0.20)',
+                    hair: '#4D3326',
+                    hairDark: '#2E1C14',
+                    hairLight: '#6E4C3B',
+                    brow: '#3D271C',
+                    eyeOuter: '#3F281A',
+                    eyeInner: '#7D5438',
+                    headband: '#DCE8DF',
+                    headbandShadow: '#B5C9BA',
+                    towel: '#EEF5F0',
+                    lipUpper: '#BD686E',
+                    lipLower: '#D48288',
+                    lipLine: '#8D4349',
+                    jawTaper: 0.96,
+                    quote: '«Примочки так приятно охладили глаза! Эффект glass skin потрясающий!»',
+                    counts: { pimple: 3, blackhead: 3, noseBlackhead: 5, deep_pimple: 2, ingrown: 2, peeling: 3 }
+                },
+                {
+                    name: 'Милана',
+                    skinHighlight: '#FFF7F2',
+                    skinLight: '#FDECE2',
+                    skin: '#F6DACB',
+                    skinMid: '#E6C0AC',
+                    skinShadow: '#CC9E88',
+                    blush: 'rgba(238, 134, 152, 0.24)',
+                    hair: '#B05B35',
+                    hairDark: '#7C391D',
+                    hairLight: '#D47B52',
+                    brow: '#8E492B',
+                    eyeOuter: '#345A7D',
+                    eyeInner: '#78A9D1',
+                    headband: '#EBE4F2',
+                    headbandShadow: '#C7BBD6',
+                    towel: '#F5F1FA',
+                    lipUpper: '#D47B86',
+                    lipLower: '#E897A1',
+                    lipLine: '#A6525E',
+                    jawTaper: 0.94,
+                    quote: '«Лучший СПА-уход в моей жизни! Взгляд стал таким свежим!»',
+                    counts: { pimple: 4, blackhead: 3, noseBlackhead: 6, deep_pimple: 3, ingrown: 2, peeling: 4 }
+                },
+                {
+                    name: 'Алина',
+                    skinHighlight: '#F4D8C1',
+                    skinLight: '#E5BC9E',
+                    skin: '#D3A280',
+                    skinMid: '#BD8967',
+                    skinShadow: '#9B694A',
+                    blush: 'rgba(204, 102, 108, 0.19)',
+                    hair: '#261E20',
+                    hairDark: '#120D0E',
+                    hairLight: '#45383B',
+                    brow: '#241B1D',
+                    eyeOuter: '#5E3A18',
+                    eyeInner: '#B88240',
+                    headband: '#F5E4CC',
+                    headbandShadow: '#D4BC9B',
+                    towel: '#FAF3E8',
+                    lipUpper: '#B05F63',
+                    lipLower: '#C77A7F',
+                    lipLine: '#7F3C40',
+                    jawTaper: 1.02,
+                    quote: '«У вас золотые руки! Кожа дышит и выглядит идеально!»',
+                    counts: { pimple: 4, blackhead: 4, noseBlackhead: 6, deep_pimple: 3, ingrown: 2, peeling: 4 }
+                }
+            ];
+
+            // =========================================================
+            // 4. CANVAS SETUP & PROCEDURAL SKIN MICROTEXTURE
+            // =========================================================
+            const canvas = document.getElementById('spaCanvas');
+            const ctx = canvas.getContext('2d');
+            let W = 0, H = 0, dpr = 1;
+            let faceCX = 0, faceCY = 0, faceScale = 160;
+            let skinTexturePattern = null;
+
+            function buildSkinMicrotexture() {
+                const off = document.createElement('canvas');
+                off.width = 512;
+                off.height = 512;
+                const octx = off.getContext('2d');
+                octx.fillStyle = '#FFFFFF';
+                octx.fillRect(0, 0, 512, 512);
+
+                // High-res seamless organic skin grain & micropores
+                for (let i = 0; i < 4200; i++) {
+                    const x = Math.random() * 512;
+                    const y = Math.random() * 512;
+                    const r = 0.5 + Math.random() * 1.1;
+                    octx.fillStyle = i % 3 === 0
+                        ? 'rgba(130, 82, 66, 0.14)'
+                        : 'rgba(180, 128, 108, 0.09)';
+                    octx.beginPath();
+                    octx.arc(x, y, r, 0, Math.PI * 2);
+                    octx.fill();
+                }
+                skinTexturePattern = ctx.createPattern(off, 'repeat');
+                if (skinTexturePattern && typeof DOMMatrix !== 'undefined' && skinTexturePattern.setTransform) {
+                    skinTexturePattern.setTransform(new DOMMatrix().scale(0.32, 0.32));
+                }
+            }
+
+            function resizeCanvas() {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                W = rect.width;
+                H = rect.height;
+                dpr = Math.min(window.devicePixelRatio || 1, 3);
+                canvas.width = Math.floor(W * dpr);
+                canvas.height = Math.floor(H * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                faceCX = W / 2;
+                faceCY = H * 0.46;
+                faceScale = Math.min(W * 0.43, H * 0.39, 225);
+            }
+            window.addEventListener('resize', resizeCanvas);
+
+            function toScreen(nx, ny) {
+                return { x: faceCX + nx * faceScale, y: faceCY + ny * faceScale };
+            }
+
+            function toNorm(sx, sy) {
+                return { x: (sx - faceCX) / faceScale, y: (sy - faceCY) / faceScale };
+            }
+
+            // =========================================================
+            // 5. GAME STATE
+            // =========================================================
+            const state = {
+                activeTool: 'peeling',
+                client: CLIENTS[0],
+                clientNumber: 1,
+                peelingZones: [],
+                blemishes: [],
+                eyePatches: [], // [{ side: -1|1, x, y, status: 'dark'|'cooling'|'done', darkness: 1, timer: 0, fadeOut: 1 }]
+                serumProgress: 0,
+                completed: false,
+                purity: 0,
+
+                // Pointer & Interaction
+                pointerDown: false,
+                pointerType: 'mouse',
+                px: -200,
+                py: -200,
+                lastPx: 0,
+                lastPy: 0,
+                hoveredTarget: null,
+                activeTarget: null,
+                holdProgress: 0,
+                dragStartX: 0,
+                dragStartY: 0,
+                creamStrokes: [],
+                poppedPlugs: [], // flying sebum worms / pimple droplets after pop!
+
+                // Face animations & ambient bokeh
+                clock: 0,
+                blinkTimer: 2.6,
+                isBlinking: false,
+                winceTimer: 0,
+                relaxTimer: 0,
+                bokeh: Array.from({ length: 12 }, (_, i) => ({
+                    x: (i * 0.17 + 0.06) % 1,
+                    y: (i * 0.23 + 0.1) % 1,
+                    r: 20 + (i % 4) * 18,
+                    phase: i * 0.9,
+                    col: i % 3 === 0 ? 'rgba(255, 255, 255, 0.48)' : i % 3 === 1 ? 'rgba(242, 166, 184, 0.14)' : 'rgba(184, 218, 198, 0.16)'
+                })),
+
+                // FX
+                particles: [],
+                floaters: []
+            };
+
+            // =========================================================
+            // 6. CLIENT & BLEMISH GENERATOR
+            // =========================================================
+            function rand(min, max) {
+                return min + Math.random() * (max - min);
+            }
+
+            function pickFaceSpot(existing, minDist = 0.135) {
+                const regions = [
+                    { x0: -0.36, x1: 0.36, y0: -0.60, y1: -0.36 }, // forehead
+                    { x0: -0.46, x1: -0.19, y0: 0.12, y1: 0.38 },  // left cheek (below eye patches)
+                    { x0: 0.19, x1: 0.46, y0: 0.12, y1: 0.38 },    // right cheek
+                    { x0: -0.18, x1: 0.18, y0: 0.62, y1: 0.80 }    // chin
+                ];
+                for (let attempt = 0; attempt < 60; attempt++) {
+                    const reg = regions[Math.floor(Math.random() * regions.length)];
+                    const x = rand(reg.x0, reg.x1);
+                    const y = rand(reg.y0, reg.y1);
+                    if ((x * x) / 0.38 + (y * y) / 0.78 > 0.85) continue;
+                    let ok = true;
+                    for (const e of existing) {
+                        if (Math.hypot(e.x - x, e.y - y) < minDist) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (ok) return { x, y };
+                }
+                return { x: rand(-0.28, 0.28), y: rand(-0.54, -0.38) };
+            }
+
+            function pickNoseSpot(existing, minDist = 0.05) {
+                for (let attempt = 0; attempt < 50; attempt++) {
+                    const x = rand(-0.088, 0.088);
+                    const y = rand(0.11, 0.255);
+                    let ok = true;
+                    for (const e of existing) {
+                        if (Math.hypot(e.x - x, e.y - y) < minDist) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (ok) return { x, y };
+                }
+                return { x: rand(-0.06, 0.06), y: rand(0.13, 0.23) };
+            }
+
+            function initClient(index) {
+                const c = CLIENTS[index % CLIENTS.length];
+                state.client = c;
+                state.clientNumber = save.clientsServed + 1;
+                state.completed = false;
+                state.serumProgress = 0;
+                state.activeTarget = null;
+                state.hoveredTarget = null;
+                state.holdProgress = 0;
+                state.particles = [];
+                state.floaters = [];
+                state.creamStrokes = [];
+                state.poppedPlugs = [];
+                state.winceTimer = 0;
+                state.relaxTimer = 0;
+
+                // 1. Under-eye "Raccoon Eyes" zones for Hydrogel Patches
+                state.eyePatches = [
+                    { side: -1, x: -0.295, y: 0.025, status: 'dark', darkness: 1.0, timer: 0, fadeOut: 1.0 },
+                    { side: 1, x: 0.295, y: 0.025, status: 'dark', darkness: 1.0, timer: 0, fadeOut: 1.0 }
+                ];
+
+                // 2. Peeling patches
+                const peelPresets = [
+                    { x: 0.0, y: -0.49, rx: 0.26, ry: 0.11 },
+                    { x: -0.34, y: 0.25, rx: 0.14, ry: 0.12 },
+                    { x: 0.34, y: 0.25, rx: 0.14, ry: 0.12 },
+                    { x: 0.0, y: 0.72, rx: 0.15, ry: 0.09 }
+                ];
+                state.peelingZones = peelPresets.slice(0, c.counts.peeling).map(p => ({
+                    ...p,
+                    dirt: 1.0
+                }));
+
+                // 3. Blemishes
+                const list = [];
+                const addFaceBlemishes = (type, count) => {
+                    for (let i = 0; i < count; i++) {
+                        const pos = pickFaceSpot(list, 0.135);
+                        list.push({
+                            id: `${type}_${i}`,
+                            type,
+                            stage: 'active', // 'active' | 'incised' | 'red_antiseptic' | 'red_ointment' | 'healed'
+                            x: pos.x,
+                            y: pos.y,
+                            r: type === 'deep_pimple' ? 0.036 : type === 'pimple' ? 0.031 : 0.024,
+                            hairAngle: rand(-0.65, 0.65),
+                            wormCurve: rand(-1, 1),
+                            pullDist: 0,
+                            pulse: 0,
+                            springBack: 0
+                        });
+                    }
+                };
+
+                for (let i = 0; i < c.counts.noseBlackhead; i++) {
+                    const pos = pickNoseSpot(list, 0.05);
+                    list.push({
+                        id: `nose_bh_${i}`,
+                        type: 'blackhead',
+                        stage: 'active',
+                        x: pos.x,
+                        y: pos.y,
+                        r: 0.019,
+                        hairAngle: 0,
+                        wormCurve: rand(-1, 1),
+                        pullDist: 0,
+                        pulse: 0,
+                        springBack: 0
+                    });
+                }
+
+                addFaceBlemishes('pimple', c.counts.pimple);
+                addFaceBlemishes('blackhead', c.counts.blackhead);
+                addFaceBlemishes('deep_pimple', c.counts.deep_pimple);
+                addFaceBlemishes('ingrown', c.counts.ingrown);
+
+                state.blemishes = list;
+                state.activeTool = 'peeling';
+
+                document.getElementById('winModal').classList.remove('open');
+                updateHUD();
+                buildToolTray();
+            }
+
+            // =========================================================
+            // 7. TOOL TRAY & PROGRESS ENGINE
+            // =========================================================
+            function getToolCounts() {
+                const counts = {
+                    peeling: state.peelingZones.filter(z => z.dirt > 0.05).length,
+                    lancet: state.blemishes.filter(b => b.type === 'deep_pimple' && b.stage === 'active').length,
+                    extractor: state.blemishes.filter(b =>
+                        ((b.type === 'pimple' || b.type === 'blackhead') && b.stage === 'active') ||
+                        (b.type === 'deep_pimple' && b.stage === 'incised')
+                    ).length,
+                    tweezers: state.blemishes.filter(b => b.type === 'ingrown' && b.stage === 'active').length,
+                    patches: state.eyePatches.filter(p => p.status !== 'done').length,
+                    antiseptic: state.blemishes.filter(b => b.stage === 'red_antiseptic').length,
+                    ointment: state.blemishes.filter(b => b.stage === 'red_ointment').length,
+                    serum: 0
+                };
+
+                const mainDone = counts.peeling === 0 && counts.lancet === 0 &&
+                    counts.extractor === 0 && counts.tweezers === 0 &&
+                    counts.patches === 0 && counts.antiseptic === 0 && counts.ointment === 0;
+                counts.serum = (mainDone && state.serumProgress < 1) ? 1 : 0;
+                return counts;
+            }
+
+            function getRecommendedTool(counts) {
+                if (counts.peeling > 0) return { tool: 'peeling', text: 'Пилинг: потрите тусклые участки кожи мягкими движениями' };
+                if (counts.lancet > 0) return { tool: 'lancet', text: 'Ланцет: аккуратно вскройте закрытые подкожные бугорки' };
+                if (counts.extractor > 0) return { tool: 'extractor', text: 'Экстрактор: зажмите и выдавите чёрные точки и прыщики (лупа ×2.4)' };
+                if (counts.tweezers > 0) return { tool: 'tweezers', text: 'Пинцет: захватите и вытяните вросшие волоски и глубокие пробки' };
+                if (counts.patches > 0) return { tool: 'patches', text: 'Примочки: нажмите под глазами, чтобы убрать «енотовые» синяки' };
+                if (counts.antiseptic > 0) return { tool: 'antiseptic', text: 'Антисептик: обработайте воспалённые поры ватным диском' };
+                if (counts.ointment > 0) return { tool: 'ointment', text: 'Мазь: нанесите успокаивающий крем на покраснения' };
+                if (counts.serum > 0) return { tool: 'serum', text: 'Финиш! Нанесите сыворотку по лицу для эффекта «glass skin»' };
+                return { tool: 'serum', text: 'Кожа идеально чистая, свежая и сияет здоровьем!' };
+            }
+
+            function buildToolTray() {
+                const tray = document.getElementById('toolTray');
+                tray.innerHTML = '';
+                TOOLS.forEach(t => {
+                    const btn = document.createElement('button');
+                    btn.className = 'tool-btn' + (state.activeTool === t.id ? ' active' : '');
+                    btn.dataset.tool = t.id;
+                    btn.innerHTML = `
+                        <span class="tool-badge" id="badge_${t.id}">0</span>
+                        <span class="tool-icon">${t.svg}</span>
+                        <span class="tool-label">${t.name}</span>
+                    `;
+                    btn.addEventListener('click', () => {
+                        sfx.init();
+                        sfx.click();
+                        state.activeTool = t.id;
+                        updateToolTrayUI();
+                    });
+                    tray.appendChild(btn);
+                });
+                updateToolTrayUI();
+            }
+
+            function updateToolTrayUI() {
+                const counts = getToolCounts();
+                const rec = getRecommendedTool(counts);
+
+                const isToolCompleted = (id) => {
+                    if (id === 'peeling') return counts.peeling === 0;
+                    if (id === 'lancet') return counts.lancet === 0;
+                    if (id === 'extractor') return counts.lancet === 0 && counts.extractor === 0;
+                    if (id === 'tweezers') return counts.tweezers === 0;
+                    if (id === 'patches') return counts.patches === 0;
+                    if (id === 'antiseptic') return counts.lancet === 0 && counts.extractor === 0 && counts.tweezers === 0 && counts.antiseptic === 0;
+                    if (id === 'ointment') return counts.lancet === 0 && counts.extractor === 0 && counts.tweezers === 0 && counts.antiseptic === 0 && counts.ointment === 0;
+                    if (id === 'serum') return state.serumProgress >= 1;
+                    return false;
+                };
+
+                document.querySelectorAll('.tool-btn').forEach(btn => {
+                    const id = btn.dataset.tool;
+                    btn.classList.toggle('active', state.activeTool === id);
+                    btn.classList.toggle('recommended', rec.tool === id && counts[id] > 0);
+                    const badge = document.getElementById(`badge_${id}`);
+                    if (badge) {
+                        if (counts[id] > 0) {
+                            badge.style.display = 'flex';
+                            badge.textContent = counts[id];
+                            badge.classList.remove('done');
+                        } else if (isToolCompleted(id)) {
+                            badge.style.display = 'flex';
+                            badge.textContent = '✓';
+                            badge.classList.add('done');
+                        } else {
+                            badge.style.display = 'none';
+                        }
+                    }
+                });
+
+                const sb = document.getElementById('statusBar');
+                sb.textContent = rec.text;
+                sb.classList.remove('warn', 'good');
+                if (state.completed) sb.classList.add('good');
+            }
+
+            function computePurity() {
+                const peelTotal = state.peelingZones.length;
+                const peelDone = state.peelingZones.reduce((acc, z) => acc + (1 - z.dirt), 0);
+
+                const patchTotal = state.eyePatches.length * 1.5;
+                const patchDone = state.eyePatches.reduce((acc, p) => acc + (1 - p.darkness) * 1.5, 0);
+
+                let blemTotal = 0;
+                let blemDone = 0;
+                for (const b of state.blemishes) {
+                    const steps = b.type === 'deep_pimple' ? 4 : 3;
+                    blemTotal += steps;
+                    if (b.stage === 'incised') blemDone += 1;
+                    else if (b.stage === 'red_antiseptic') blemDone += (b.type === 'deep_pimple' ? 2 : 1);
+                    else if (b.stage === 'red_ointment') blemDone += (b.type === 'deep_pimple' ? 3 : 2);
+                    else if (b.stage === 'healed') blemDone += steps;
+                }
+
+                const serumWeight = 2.0;
+                const serumDone = state.serumProgress * serumWeight;
+
+                const total = peelTotal + patchTotal + blemTotal + serumWeight;
+                const done = peelDone + patchDone + blemDone + serumDone;
+                return Math.min(100, Math.round((done / Math.max(1, total)) * 100));
+            }
+
+            function updateHUD() {
+                state.purity = computePurity();
+                document.getElementById('hudClientName').textContent = `Клиент #${state.clientNumber} • ${state.client.name}`;
+                document.getElementById('hudPurityPct').textContent = `${state.purity}%`;
+                document.getElementById('hudProgressFill').style.width = `${state.purity}%`;
+                document.getElementById('hudCoins').textContent = `✦ ${save.coins} ₽`;
+                updateToolTrayUI();
+
+                if (state.purity >= 100 && !state.completed) {
+                    triggerClientComplete();
+                }
+            }
+
+            function triggerClientComplete() {
+                state.completed = true;
+                const reward = 200 + (save.clientsServed % 5) * 35;
+                save.coins += reward;
+                save.clientsServed += 1;
+                save.clientIndex += 1;
+                persistSave();
+
+                sfx.win();
+                for (let i = 0; i < 34; i++) {
+                    spawnParticles(
+                        faceCX + rand(-faceScale * 0.65, faceScale * 0.65),
+                        faceCY + rand(-faceScale * 0.75, faceScale * 0.75),
+                        i % 2 === 0 ? '#F5B841' : '#F48FB1',
+                        2,
+                        1.15
+                    );
+                }
+
+                document.getElementById('hudCoins').textContent = `✦ ${save.coins} ₽`;
+                document.getElementById('winTitle').textContent = `Процедура завершена!`;
+                document.getElementById('winQuote').textContent = state.client.quote;
+                document.getElementById('winReward').textContent = `+${reward} ₽`;
+                document.getElementById('winClientsCount').textContent = `${save.clientsServed}`;
+
+                setTimeout(() => {
+                    document.getElementById('winModal').classList.add('open');
+                }, 900);
+            }
+
+            // =========================================================
+            // 8. PARTICLES & FEEDBACK
+            // =========================================================
+            function spawnParticles(x, y, color, count = 10, speedMult = 1) {
+                for (let i = 0; i < count; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const spd = (30 + Math.random() * 85) * speedMult;
+                    state.particles.push({
+                        x, y,
+                        vx: Math.cos(a) * spd,
+                        vy: Math.sin(a) * spd - 26,
+                        r: 2 + Math.random() * 3.0,
+                        color,
+                        life: 0.45 + Math.random() * 0.35,
+                        maxLife: 0.8
+                    });
+                }
+            }
+
+            function spawnFloater(x, y, text, color = '#463237') {
+                state.floaters.push({
+                    x: Math.max(95, Math.min(W - 95, x)),
+                    y: Math.max(44, y),
+                    text,
+                    color,
+                    life: 1.35
+                });
+            }
+
+            function triggerWrongTool(sx, sy, msg) {
+                sfx.error();
+                state.winceTimer = 0.65;
+                spawnFloater(sx, sy - 24, msg, '#BE123C');
+                const sb = document.getElementById('statusBar');
+                sb.textContent = msg;
+                sb.classList.add('warn');
+            }
+
+            // =========================================================
+            // 9. POINTER & TOUCH INTERACTION
+            // =========================================================
+            function getPointerPos(e) {
+                const rect = canvas.getBoundingClientRect();
+                const isTouch = e.pointerType === 'touch';
+                const offsetY = isTouch ? -28 : 0;
+                return {
+                    x: e.clientX - rect.left,
+                    y: e.clientY - rect.top + offsetY
+                };
+            }
+
+            function findBlemishAt(nx, ny, radiusPad = 0.055) {
+                let best = null;
+                let bestD = Infinity;
+                for (const b of state.blemishes) {
+                    if (b.stage === 'healed') continue;
+                    const d = Math.hypot(b.x - nx, b.y - ny);
+                    if (d <= b.r + radiusPad && d < bestD) {
+                        best = b;
+                        bestD = d;
+                    }
+                }
+                return best;
+            }
+
+            function findEyePatchAt(nx, ny) {
+                for (const ep of state.eyePatches) {
+                    if (Math.hypot(ep.x - nx, ep.y - ny) < 0.16) {
+                        return ep;
+                    }
+                }
+                return null;
+            }
+
+            function handleToolPress(sx, sy) {
+                if (state.completed) return;
+                const n = toNorm(sx, sy);
+                const tool = state.activeTool;
+
+                if (tool === 'patches') {
+                    const ep = findEyePatchAt(n.x, n.y);
+                    if (ep) {
+                        if (ep.status === 'dark') {
+                            ep.status = 'cooling';
+                            ep.timer = 0;
+                            sfx.coolPatch();
+                            state.relaxTimer = 1.6;
+                            const p = toScreen(ep.x, ep.y);
+                            spawnParticles(p.x, p.y, '#99F6E4', 10, 0.65);
+                            spawnFloater(p.x, p.y - 20, 'Охлаждение...', '#0D9488');
+                            updateHUD();
+                        }
+                    } else {
+                        triggerWrongTool(sx, sy, 'Нажмите прямо под глазом!');
+                    }
+                    return;
+                }
+
+                if (tool === 'lancet') {
+                    const b = findBlemishAt(n.x, n.y, 0.06);
+                    if (b) {
+                        if (b.type === 'deep_pimple' && b.stage === 'active') {
+                            b.stage = 'incised';
+                            b.springBack = 0.75;
+                            sfx.snip();
+                            const p = toScreen(b.x, b.y);
+                            spawnParticles(p.x, p.y, '#F48FB1', 8, 0.75);
+                            spawnFloater(p.x, p.y - 20, 'Вскрыто! Теперь экстрактором', '#C27816');
+                            updateHUD();
+                        } else if (b.type === 'ingrown' && b.stage === 'active') {
+                            triggerWrongTool(sx, sy, 'Вытяните пинцетом!');
+                        } else if (b.stage === 'active') {
+                            triggerWrongTool(sx, sy, 'Можно сразу выдавить экстрактором!');
+                        }
+                    }
+                    return;
+                }
+
+                if (tool === 'extractor') {
+                    const b = findBlemishAt(n.x, n.y, 0.055);
+                    if (b) {
+                        if (b.type === 'deep_pimple' && b.stage === 'active') {
+                            b.pulse = 1.0;
+                            triggerWrongTool(sx, sy, 'Сначала вскройте ланцетом!');
+                        } else if (b.type === 'ingrown' && b.stage === 'active') {
+                            b.pulse = 1.0;
+                            triggerWrongTool(sx, sy, 'Вытяните пинцетом!');
+                        } else if (((b.type === 'pimple' || b.type === 'blackhead') && b.stage === 'active') || (b.type === 'deep_pimple' && b.stage === 'incised')) {
+                            state.activeTarget = b;
+                            state.holdProgress = 0.05;
+                        }
+                    }
+                    return;
+                }
+
+                if (tool === 'tweezers') {
+                    const b = findBlemishAt(n.x, n.y, 0.065);
+                    if (b) {
+                        if (b.type === 'ingrown' && b.stage === 'active') {
+                            state.activeTarget = b;
+                            state.dragStartX = sx;
+                            state.dragStartY = sy;
+                            state.holdProgress = 0.05;
+                        } else if (b.type === 'deep_pimple' && b.stage === 'active') {
+                            triggerWrongTool(sx, sy, 'Сначала вскройте ланцетом!');
+                        } else if (b.stage === 'active') {
+                            triggerWrongTool(sx, sy, 'Здесь лучше подойдёт экстрактор');
+                        }
+                    }
+                    return;
+                }
+
+                if (tool === 'antiseptic') {
+                    applyAntisepticAt(n.x, n.y);
+                }
+            }
+
+            function applyAntisepticAt(nx, ny) {
+                const b = findBlemishAt(nx, ny, 0.07);
+                if (b && b.stage === 'red_antiseptic') {
+                    b.stage = 'red_ointment';
+                    sfx.dab();
+                    const p = toScreen(b.x, b.y);
+                    spawnParticles(p.x, p.y, '#7DD3FC', 10, 0.7);
+                    spawnFloater(p.x, p.y - 18, 'Продезинфицировано!', '#0284C7');
+                    updateHUD();
+                }
+            }
+
+            function handleToolMove(sx, sy, dist) {
+                if (state.completed || dist < 1.5) return;
+                const n = toNorm(sx, sy);
+                const tool = state.activeTool;
+
+                if (tool === 'peeling') {
+                    let scrubbed = false;
+                    for (const z of state.peelingZones) {
+                        if (z.dirt <= 0) continue;
+                        const dx = (n.x - z.x) / (z.rx + 0.09);
+                        const dy = (n.y - z.y) / (z.ry + 0.09);
+                        if (dx * dx + dy * dy <= 1) {
+                            z.dirt = Math.max(0, z.dirt - dist * 0.0044);
+                            scrubbed = true;
+                            if (z.dirt <= 0.05) {
+                                z.dirt = 0;
+                                spawnFloater(sx, sy - 18, 'Кожа очищена!', '#059669');
+                            }
+                        }
+                    }
+                    if (scrubbed) {
+                        sfx.scrub();
+                        state.relaxTimer = 0.45;
+                        state.creamStrokes.push({ x: sx, y: sy, r: 12 + Math.random() * 6, alpha: 0.52, color: '255, 255, 255' });
+                        spawnParticles(sx, sy, '#FFFFFF', 2, 0.5);
+                        updateHUD();
+                    }
+                    return;
+                }
+
+                if (tool === 'lancet') {
+                    const b = findBlemishAt(n.x, n.y, 0.045);
+                    if (b && b.type === 'deep_pimple' && b.stage === 'active') {
+                        b.stage = 'incised';
+                        b.springBack = 0.75;
+                        sfx.snip();
+                        const p = toScreen(b.x, b.y);
+                        spawnParticles(p.x, p.y, '#F48FB1', 8, 0.75);
+                        spawnFloater(p.x, p.y - 20, 'Вскрыто! Теперь экстрактором', '#C27816');
+                        updateHUD();
+                    }
+                    return;
+                }
+
+                if (tool === 'tweezers' && state.activeTarget) {
+                    const pull = Math.hypot(sx - state.dragStartX, sy - state.dragStartY);
+                    state.activeTarget.pullDist = Math.min(1, pull / (faceScale * 0.20));
+                    if (state.activeTarget.pullDist >= 1) {
+                        completeTweezersPluck(state.activeTarget);
+                    }
+                    return;
+                }
+
+                if (tool === 'antiseptic') {
+                    applyAntisepticAt(n.x, n.y);
+                    return;
+                }
+
+                if (tool === 'ointment') {
+                    if ((n.x * n.x) / 0.55 + (n.y * n.y) / 0.92 < 1.0) {
+                        sfx.cream();
+                        state.relaxTimer = 0.5;
+                        state.creamStrokes.push({ x: sx, y: sy, r: 15, alpha: 0.52, color: '236, 253, 245' });
+                        const b = findBlemishAt(n.x, n.y, 0.08);
+                        if (b && b.stage === 'red_ointment') {
+                            b.stage = 'healed';
+                            const p = toScreen(b.x, b.y);
+                            spawnParticles(p.x, p.y, '#6EE7B7', 10, 0.7);
+                            spawnFloater(p.x, p.y - 18, 'Заживлено!', '#059669');
+                            updateHUD();
+                        }
+                    }
+                    return;
+                }
+
+                if (tool === 'serum') {
+                    const counts = getToolCounts();
+                    const ready = counts.peeling === 0 && counts.lancet === 0 &&
+                        counts.extractor === 0 && counts.tweezers === 0 &&
+                        counts.patches === 0 && counts.antiseptic === 0 && counts.ointment === 0;
+                    if ((n.x * n.x) / 0.55 + (n.y * n.y) / 0.92 < 1.0) {
+                        if (!ready) {
+                            if (Math.random() < 0.06) {
+                                triggerWrongTool(sx, sy, 'Сначала завершите чистку, патчи и уход!');
+                            }
+                            return;
+                        }
+                        sfx.cream();
+                        state.relaxTimer = 0.6;
+                        state.serumProgress = Math.min(1, state.serumProgress + dist * 0.0014);
+                        state.creamStrokes.push({ x: sx, y: sy, r: 14, alpha: 0.45, color: '254, 243, 199' });
+                        if (Math.random() < 0.35) spawnParticles(sx, sy, '#F5B841', 1, 0.5);
+                        updateHUD();
+                    }
+                }
+            }
+
+            function completeExtractorPop(b) {
+                b.stage = 'red_antiseptic';
+                b.springBack = 1.0;
+                state.activeTarget = null;
+                state.holdProgress = 0;
+                sfx.pop();
+
+                const p = toScreen(b.x, b.y);
+                // Launch realistic flying sebum plug / creamy droplet!
+                state.poppedPlugs.push({
+                    x: p.x,
+                    y: p.y - 4,
+                    vx: rand(-95, 95),
+                    vy: rand(-220, -145),
+                    rot: rand(0, Math.PI * 2),
+                    vrot: rand(-9, 9),
+                    isBlackhead: b.type === 'blackhead',
+                    life: 0.75,
+                    maxLife: 0.75
+                });
+
+                spawnParticles(p.x, p.y, b.type === 'blackhead' ? '#E5D3B3' : '#FFFBEB', 12, 0.95);
+                spawnFloater(p.x, p.y - 24, 'ЧПОК!', '#059669');
+                updateHUD();
+            }
+
+            function completeTweezersPluck(b) {
+                b.stage = 'red_antiseptic';
+                b.pullDist = 0;
+                b.springBack = 0.9;
+                state.activeTarget = null;
+                state.holdProgress = 0;
+                sfx.pluck();
+                const p = toScreen(b.x, b.y);
+                spawnParticles(p.x, p.y, '#94A3B8', 11, 0.85);
+                spawnFloater(p.x, p.y - 22, 'Вытянуто!', '#0284C7');
+                updateHUD();
+            }
+
+            canvas.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                sfx.init();
+                canvas.setPointerCapture(e.pointerId);
+                state.pointerDown = true;
+                state.pointerType = e.pointerType;
+                const pos = getPointerPos(e);
+                state.px = pos.x;
+                state.py = pos.y;
+                state.lastPx = pos.x;
+                state.lastPy = pos.y;
+                handleToolPress(pos.x, pos.y);
+            });
+
+            canvas.addEventListener('pointermove', (e) => {
+                state.pointerType = e.pointerType;
+                const pos = getPointerPos(e);
+                const dist = Math.hypot(pos.x - state.lastPx, pos.y - state.lastPy);
+                state.px = pos.x;
+                state.py = pos.y;
+
+                const n = toNorm(pos.x, pos.y);
+                state.hoveredTarget = findBlemishAt(n.x, n.y, 0.055);
+
+                if (state.pointerDown) {
+                    handleToolMove(pos.x, pos.y, dist);
+                }
+                state.lastPx = pos.x;
+                state.lastPy = pos.y;
+            });
+
+            function releasePointer() {
+                state.pointerDown = false;
+                if (state.activeTarget) {
+                    state.activeTarget.pullDist = 0;
+                    state.activeTarget = null;
+                    state.holdProgress = 0;
+                }
+            }
+            canvas.addEventListener('pointerup', releasePointer);
+            canvas.addEventListener('pointercancel', releasePointer);
+
+            // =========================================================
+            // 10. UPDATE SIMULATION
+            // =========================================================
+            function update(dt) {
+                state.clock += dt;
+
+                state.blinkTimer -= dt;
+                if (state.blinkTimer <= 0) {
+                    if (!state.isBlinking) {
+                        state.isBlinking = true;
+                        state.blinkTimer = 0.13;
+                    } else {
+                        state.isBlinking = false;
+                        state.blinkTimer = 2.4 + Math.random() * 2.8;
+                    }
+                }
+
+                if (state.winceTimer > 0) state.winceTimer = Math.max(0, state.winceTimer - dt);
+                if (state.relaxTimer > 0) state.relaxTimer = Math.max(0, state.relaxTimer - dt);
+
+                // Update Under-Eye Cooling Patches (2.5s cooling animation)
+                let patchChanged = false;
+                for (const ep of state.eyePatches) {
+                    if (ep.status === 'cooling') {
+                        ep.timer += dt;
+                        ep.darkness = Math.max(0, 1 - ep.timer / 2.5);
+                        state.relaxTimer = Math.max(state.relaxTimer, 0.35);
+                        if (Math.random() < 0.28) {
+                            const p = toScreen(ep.x + rand(-0.07, 0.07), ep.y + rand(-0.02, 0.03));
+                            spawnParticles(p.x, p.y, '#CCFBF1', 1, 0.32);
+                        }
+                        if (ep.timer >= 2.5) {
+                            ep.status = 'done';
+                            ep.darkness = 0;
+                            patchChanged = true;
+                            const p = toScreen(ep.x, ep.y);
+                            sfx.dab();
+                            spawnParticles(p.x, p.y, '#5EEAD4', 10, 0.7);
+                            spawnFloater(p.x, p.y - 18, 'Свежий взгляд!', '#0D9488');
+                        }
+                    } else if (ep.status === 'done' && ep.fadeOut > 0) {
+                        ep.fadeOut = Math.max(0, ep.fadeOut - dt * 2.2);
+                    }
+                }
+                if (patchChanged) updateHUD();
+
+                // Active squeezing / plucking hold progress
+                if (state.pointerDown && state.activeTarget) {
+                    if (state.activeTool === 'extractor') {
+                        state.holdProgress += dt * 1.45; // smooth ~0.7s emergence so you can see the worm/head!
+                        state.winceTimer = Math.max(state.winceTimer, 0.12);
+                        sfx.tension(state.holdProgress);
+                        if (state.holdProgress >= 1) completeExtractorPop(state.activeTarget);
+                    } else if (state.activeTool === 'tweezers') {
+                        state.holdProgress += dt * 1.65;
+                        state.activeTarget.pullDist = Math.max(state.activeTarget.pullDist, state.holdProgress);
+                        sfx.tension(state.holdProgress);
+                        if (state.holdProgress >= 1) completeTweezersPluck(state.activeTarget);
+                    }
+                }
+
+                for (const b of state.blemishes) {
+                    if (b.pulse > 0) b.pulse = Math.max(0, b.pulse - dt * 2.4);
+                    if (b.springBack > 0) b.springBack = Math.max(0, b.springBack - dt * 2.6);
+                }
+
+                for (let i = state.creamStrokes.length - 1; i >= 0; i--) {
+                    state.creamStrokes[i].alpha -= dt * 0.42;
+                    if (state.creamStrokes[i].alpha <= 0) state.creamStrokes.splice(i, 1);
+                }
+
+                for (let i = state.poppedPlugs.length - 1; i >= 0; i--) {
+                    const pl = state.poppedPlugs[i];
+                    pl.vy += 680 * dt;
+                    pl.x += pl.vx * dt;
+                    pl.y += pl.vy * dt;
+                    pl.rot += pl.vrot * dt;
+                    pl.life -= dt;
+                    if (pl.life <= 0) state.poppedPlugs.splice(i, 1);
+                }
+
+                for (let i = state.particles.length - 1; i >= 0; i--) {
+                    const p = state.particles[i];
+                    p.vy += 150 * dt;
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.life -= dt;
+                    if (p.life <= 0) state.particles.splice(i, 1);
+                }
+
+                for (let i = state.floaters.length - 1; i >= 0; i--) {
+                    const f = state.floaters[i];
+                    f.y -= 30 * dt;
+                    f.life -= dt;
+                    if (f.life <= 0) state.floaters.splice(i, 1);
+                }
+            }
+
+            // =========================================================
+            // 11. REALISTIC PORTRAIT, SQUEEZE ANIMATION & MACRO LOUPE
+            // =========================================================
+            function traceAnatomicalFacePath(ctx, R, jawTaper = 1.0) {
+                const j = jawTaper;
+                ctx.beginPath();
+                ctx.moveTo(0, -R * 0.94);
+                ctx.bezierCurveTo(R * 0.44, -R * 0.94, R * 0.65, -R * 0.68, R * 0.63, -R * 0.34);
+                ctx.bezierCurveTo(R * 0.67, -R * 0.14, R * 0.68, R * 0.04, R * 0.62, R * 0.24);
+                ctx.bezierCurveTo(R * 0.57 * j, R * 0.44, R * 0.47 * j, R * 0.62, R * 0.31 * j, R * 0.76);
+                ctx.bezierCurveTo(R * 0.20 * j, R * 0.87, R * 0.10, R * 0.94, 0, R * 0.94);
+                ctx.bezierCurveTo(-R * 0.10, R * 0.94, -R * 0.20 * j, R * 0.87, -R * 0.31 * j, R * 0.76);
+                ctx.bezierCurveTo(-R * 0.47 * j, R * 0.62, -R * 0.57 * j, R * 0.44, -R * 0.62, R * 0.24);
+                ctx.bezierCurveTo(-R * 0.68, R * 0.04, -R * 0.67, -R * 0.14, -R * 0.63, -R * 0.34);
+                ctx.bezierCurveTo(-R * 0.65, -R * 0.68, -R * 0.44, -R * 0.94, 0, -R * 0.94);
+                ctx.closePath();
+            }
+
+            function drawSoftHighlight(x, y, rx, ry, rot, color, alpha) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(rot);
+                ctx.scale(1, ry / rx);
+                const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+                g.addColorStop(0, color);
+                g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(0, 0, rx, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            function drawSoftShadow(x, y, rx, ry, rot, rgbaCore) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(rot);
+                ctx.scale(1, ry / rx);
+                const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+                g.addColorStop(0, rgbaCore);
+                g.addColorStop(1, 'rgba(120, 72, 58, 0)');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(0, 0, rx, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            function drawSparkleStar(x, y, size, alpha) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = '#FFFFFF';
+                ctx.beginPath();
+                ctx.moveTo(0, -size);
+                ctx.quadraticCurveTo(0, 0, size, 0);
+                ctx.quadraticCurveTo(0, 0, 0, size);
+                ctx.quadraticCurveTo(0, 0, -size, 0);
+                ctx.quadraticCurveTo(0, 0, 0, -size);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+
+            function drawRaccoonDarkCircles(R) {
+                for (const ep of state.eyePatches) {
+                    if (ep.darkness <= 0.01) continue;
+                    const ex = ep.x * R;
+                    const ey = ep.y * R;
+                    ctx.save();
+                    ctx.globalAlpha = ep.darkness;
+
+                    // Deep purple-brown under-eye bruise ("Raccoon eye")
+                    const g = ctx.createRadialGradient(ex, ey, R * 0.02, ex, ey, R * 0.165);
+                    g.addColorStop(0, 'rgba(92, 52, 78, 0.56)');
+                    g.addColorStop(0.55, 'rgba(116, 70, 88, 0.34)');
+                    g.addColorStop(1, 'rgba(116, 70, 88, 0)');
+                    ctx.fillStyle = g;
+                    ctx.beginPath();
+                    ctx.ellipse(ex, ey + R * 0.008, R * 0.165, R * 0.088, ep.side * -0.14, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Puffiness crease under the eye bag
+                    ctx.strokeStyle = 'rgba(104, 58, 76, 0.34)';
+                    ctx.lineWidth = Math.max(1.4, R * 0.010);
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(ex - ep.side * R * 0.11, ey + R * 0.02);
+                    ctx.quadraticCurveTo(ex, ey + R * 0.072, ex + ep.side * R * 0.11, ey + R * 0.005);
+                    ctx.stroke();
+
+                    ctx.restore();
+                }
+            }
+
+            function drawHydrogelEyePatches(R) {
+                for (const ep of state.eyePatches) {
+                    if (ep.status === 'dark' || ep.fadeOut <= 0.01) continue;
+                    const ex = ep.x * R;
+                    const ey = ep.y * R + R * 0.015;
+                    const liftY = (1 - ep.fadeOut) * R * 0.08;
+
+                    ctx.save();
+                    ctx.translate(ex, ey - liftY);
+                    ctx.scale(ep.side, 1);
+                    ctx.globalAlpha = ep.fadeOut * 0.88;
+
+                    // Crescent hydrogel patch shape
+                    const pg = ctx.createLinearGradient(-R * 0.14, -R * 0.05, R * 0.16, R * 0.09);
+                    pg.addColorStop(0, 'rgba(153, 246, 228, 0.78)');
+                    pg.addColorStop(0.5, 'rgba(204, 251, 241, 0.86)');
+                    pg.addColorStop(1, 'rgba(94, 234, 212, 0.72)');
+                    ctx.fillStyle = pg;
+                    ctx.strokeStyle = 'rgba(20, 184, 166, 0.65)';
+                    ctx.lineWidth = 1.4;
+
+                    ctx.beginPath();
+                    ctx.moveTo(-R * 0.135, -R * 0.032);
+                    ctx.bezierCurveTo(-R * 0.04, R * 0.005, R * 0.06, -R * 0.01, R * 0.155, -R * 0.055);
+                    ctx.bezierCurveTo(R * 0.175, R * 0.035, R * 0.08, R * 0.105, -R * 0.03, R * 0.085);
+                    ctx.bezierCurveTo(-R * 0.12, R * 0.068, -R * 0.16, R * 0.01, -R * 0.135, -R * 0.032);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Glossy moisture droplets on the hydrogel
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+                    ctx.beginPath();
+                    ctx.ellipse(-R * 0.04, R * 0.03, R * 0.035, R * 0.012, -0.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(R * 0.075, R * 0.015, R * 0.012, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Cooling progress ring
+                    if (ep.status === 'cooling') {
+                        ctx.scale(ep.side, 1); // unflip for arc
+                        const pct = Math.min(1, ep.timer / 2.5);
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+                        ctx.lineWidth = 2.6;
+                        ctx.beginPath();
+                        ctx.arc(0, R * 0.02, R * 0.052, 0, Math.PI * 2);
+                        ctx.stroke();
+
+                        ctx.strokeStyle = '#0D9488';
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        ctx.arc(0, R * 0.02, R * 0.052, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2);
+                        ctx.stroke();
+                    }
+
+                    ctx.restore();
+                }
+            }
+
+            function drawRealisticEye(side, eyeX, eyeY, R, c, isWincing, isClosed) {
+                const ex = side * eyeX;
+                const ew = R * 0.145;
+                const eh = R * 0.068;
+
+                drawSoftShadow(ex - side * R * 0.02, eyeY - R * 0.02, R * 0.18, R * 0.11, side * 0.08, 'rgba(130, 82, 68, 0.16)');
+
+                if (isWincing) {
+                    ctx.strokeStyle = '#3B2724';
+                    ctx.lineWidth = Math.max(2.2, R * 0.018);
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(ex - side * ew * 0.8, eyeY - eh * 0.65);
+                    ctx.lineTo(ex + side * ew * 0.55, eyeY);
+                    ctx.lineTo(ex - side * ew * 0.8, eyeY + eh * 0.65);
+                    ctx.stroke();
+                    return;
+                }
+
+                if (isClosed) {
+                    ctx.strokeStyle = 'rgba(130, 82, 68, 0.35)';
+                    ctx.lineWidth = 1.4;
+                    ctx.beginPath();
+                    ctx.moveTo(ex - ew * 0.9, eyeY - eh * 0.4);
+                    ctx.quadraticCurveTo(ex, eyeY - eh * 1.15, ex + ew * 0.9, eyeY - eh * 0.25);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = '#3A2624';
+                    ctx.lineWidth = Math.max(2.2, R * 0.017);
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(ex - ew * 0.92, eyeY + eh * 0.12);
+                    ctx.quadraticCurveTo(ex, eyeY + eh * 0.52, ex + ew * 0.92, eyeY + eh * 0.06);
+                    ctx.stroke();
+                    return;
+                }
+
+                const innerX = ex - side * ew * 0.98;
+                const outerX = ex + side * ew * 1.02;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(innerX, eyeY + eh * 0.16);
+                ctx.bezierCurveTo(ex - side * ew * 0.45, eyeY - eh * 1.15, ex + side * ew * 0.55, eyeY - eh * 1.05, outerX, eyeY - eh * 0.12);
+                ctx.bezierCurveTo(ex + side * ew * 0.55, eyeY + eh * 0.88, ex - side * ew * 0.45, eyeY + eh * 0.82, innerX, eyeY + eh * 0.16);
+                ctx.closePath();
+
+                const scleraGrad = ctx.createRadialGradient(ex, eyeY, ew * 0.1, ex, eyeY, ew * 1.15);
+                scleraGrad.addColorStop(0, '#FFFDFC');
+                scleraGrad.addColorStop(0.72, '#F5ECE9');
+                scleraGrad.addColorStop(1, '#DFC9C2');
+                ctx.fillStyle = scleraGrad;
+                ctx.fill();
+                ctx.clip();
+
+                ctx.fillStyle = 'rgba(218, 134, 140, 0.55)';
+                ctx.beginPath();
+                ctx.arc(innerX + side * R * 0.012, eyeY + eh * 0.14, R * 0.022, 0, Math.PI * 2);
+                ctx.fill();
+
+                const irisR = R * 0.064;
+                const irisGrad = ctx.createRadialGradient(ex, eyeY + irisR * 0.15, irisR * 0.18, ex, eyeY, irisR);
+                irisGrad.addColorStop(0, c.eyeInner);
+                irisGrad.addColorStop(0.72, c.eyeOuter);
+                irisGrad.addColorStop(1, '#1E1A1C');
+                ctx.fillStyle = irisGrad;
+                ctx.beginPath();
+                ctx.arc(ex, eyeY, irisR, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+                ctx.lineWidth = 0.8;
+                for (let a = 0; a < Math.PI * 2; a += Math.PI / 10) {
+                    ctx.beginPath();
+                    ctx.moveTo(ex + Math.cos(a) * irisR * 0.38, eyeY + Math.sin(a) * irisR * 0.38);
+                    ctx.lineTo(ex + Math.cos(a) * irisR * 0.86, eyeY + Math.sin(a) * irisR * 0.86);
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = '#141012';
+                ctx.beginPath();
+                ctx.arc(ex, eyeY, irisR * 0.44, 0, Math.PI * 2);
+                ctx.fill();
+
+                const lidShadow = ctx.createLinearGradient(0, eyeY - eh, 0, eyeY + eh * 0.1);
+                lidShadow.addColorStop(0, 'rgba(42, 24, 24, 0.38)');
+                lidShadow.addColorStop(1, 'rgba(42, 24, 24, 0)');
+                ctx.fillStyle = lidShadow;
+                ctx.fillRect(ex - ew * 1.2, eyeY - eh * 1.2, ew * 2.4, eh * 1.3);
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+                ctx.beginPath();
+                ctx.ellipse(ex - R * 0.022, eyeY - R * 0.022, R * 0.018, R * 0.013, -0.35, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(ex + R * 0.020, eyeY + R * 0.018, R * 0.008, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+
+                ctx.strokeStyle = 'rgba(130, 82, 68, 0.28)';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(innerX + side * ew * 0.15, eyeY + eh * 0.45);
+                ctx.quadraticCurveTo(ex, eyeY + eh * 0.98, outerX - side * ew * 0.05, eyeY + eh * 0.12);
+                ctx.stroke();
+
+                ctx.strokeStyle = 'rgba(128, 78, 64, 0.42)';
+                ctx.lineWidth = 1.4;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(innerX + side * ew * 0.12, eyeY - eh * 0.55);
+                ctx.bezierCurveTo(ex - side * ew * 0.35, eyeY - eh * 1.55, ex + side * ew * 0.55, eyeY - eh * 1.48, outerX - side * ew * 0.02, eyeY - eh * 0.55);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#2A1B1A';
+                ctx.lineWidth = Math.max(2.2, R * 0.017);
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(innerX, eyeY + eh * 0.14);
+                ctx.bezierCurveTo(ex - side * ew * 0.45, eyeY - eh * 1.15, ex + side * ew * 0.55, eyeY - eh * 1.05, outerX + side * R * 0.012, eyeY - eh * 0.18);
+                ctx.stroke();
+
+                ctx.lineWidth = Math.max(1.1, R * 0.008);
+                for (let i = 0; i < 6; i++) {
+                    const t = 0.25 + (i / 5) * 0.75;
+                    const lx = innerX + (outerX - innerX) * t;
+                    const ly = eyeY - Math.sin(t * Math.PI) * eh * 0.85;
+                    const len = R * (0.026 + t * 0.028);
+                    ctx.beginPath();
+                    ctx.moveTo(lx, ly);
+                    ctx.quadraticCurveTo(lx + side * len * 0.55, ly - len * 0.55, lx + side * len * 0.95, ly - len * 0.78);
+                    ctx.stroke();
+                }
+            }
+
+            function drawRealisticEyebrow(side, eyeX, eyeY, R, c, isWincing) {
+                const ex = side * eyeX;
+                const innerX = ex - side * R * 0.155;
+                const archX = ex + side * R * 0.055;
+                const tailX = ex + side * R * 0.195;
+
+                const innerY = eyeY - R * (isWincing ? 0.115 : 0.155);
+                const archY = eyeY - R * (isWincing ? 0.165 : 0.205);
+                const tailY = eyeY - R * (isWincing ? 0.145 : 0.155);
+
+                ctx.save();
+                ctx.strokeStyle = c.brow;
+                ctx.globalAlpha = 0.26;
+                ctx.lineWidth = R * 0.042;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(innerX, innerY);
+                ctx.quadraticCurveTo(archX, archY, tailX, tailY);
+                ctx.stroke();
+
+                ctx.globalAlpha = 0.78;
+                ctx.lineWidth = Math.max(1.1, R * 0.0085);
+                const steps = 20;
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    const mt = 1 - t;
+                    const bx = mt * mt * innerX + 2 * mt * t * archX + t * t * tailX;
+                    const by = mt * mt * innerY + 2 * mt * t * archY + t * t * tailY;
+                    const len = R * (0.036 * (1 - t * 0.45));
+                    const ang = side > 0 ? (-1.25 + t * 1.15) : (-Math.PI + 1.25 - t * 1.15);
+                    ctx.beginPath();
+                    ctx.moveTo(bx, by + R * 0.012);
+                    ctx.lineTo(bx + Math.cos(ang) * len, by + Math.sin(ang) * len);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            function drawRealisticNose(R, c) {
+                drawSoftShadow(-R * 0.068, R * 0.05, R * 0.055, R * 0.16, 0.06, 'rgba(135, 86, 70, 0.17)');
+                drawSoftShadow(R * 0.068, R * 0.05, R * 0.055, R * 0.16, -0.06, 'rgba(135, 86, 70, 0.17)');
+                drawSoftShadow(0, R * 0.275, R * 0.095, R * 0.035, 0, 'rgba(128, 76, 62, 0.24)');
+
+                // Soft nasolabial folds
+                drawSoftShadow(-R * 0.15, R * 0.36, R * 0.035, R * 0.12, 0.38, 'rgba(128, 76, 62, 0.11)');
+                drawSoftShadow(R * 0.15, R * 0.36, R * 0.035, R * 0.12, -0.38, 'rgba(128, 76, 62, 0.11)');
+
+                drawSoftHighlight(0, R * 0.04, R * 0.026, R * 0.14, 0, c.skinHighlight, 0.65);
+                drawSoftHighlight(0, R * 0.215, R * 0.042, R * 0.032, 0, c.skinHighlight, 0.75);
+
+                ctx.fillStyle = 'rgba(112, 64, 52, 0.46)';
+                [-1, 1].forEach(side => {
+                    ctx.beginPath();
+                    ctx.ellipse(side * R * 0.046, R * 0.258, R * 0.022, R * 0.010, side * 0.28, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = 'rgba(138, 86, 70, 0.30)';
+                    ctx.lineWidth = Math.max(1.2, R * 0.009);
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.arc(side * R * 0.072, R * 0.238, R * 0.032, side > 0 ? -0.55 : Math.PI - 0.65, side > 0 ? 0.95 : Math.PI + 0.55);
+                    ctx.stroke();
+                });
+            }
+
+            function drawRealisticLips(R, c, isWincing, isSmiling) {
+                const my = R * 0.485;
+                const mw = R * 0.215;
+
+                drawSoftHighlight(0, my - R * 0.085, R * 0.032, R * 0.055, 0, c.skinHighlight, 0.45);
+                drawSoftShadow(0, my + R * 0.115, R * 0.14, R * 0.036, 0, 'rgba(128, 76, 62, 0.20)');
+
+                if (isWincing) {
+                    ctx.strokeStyle = c.lipUpper;
+                    ctx.lineWidth = Math.max(2.6, R * 0.022);
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(-mw * 0.65, my + R * 0.03);
+                    ctx.quadraticCurveTo(0, my - R * 0.035, mw * 0.65, my + R * 0.03);
+                    ctx.stroke();
+                    return;
+                }
+
+                const lift = isSmiling ? R * 0.032 : R * 0.008;
+
+                const lowGrad = ctx.createLinearGradient(0, my - R * 0.01, 0, my + R * 0.11);
+                lowGrad.addColorStop(0, c.lipUpper);
+                lowGrad.addColorStop(0.45, c.lipLower);
+                lowGrad.addColorStop(1, c.lipUpper);
+                ctx.fillStyle = lowGrad;
+                ctx.beginPath();
+                ctx.moveTo(-mw, my - lift);
+                ctx.bezierCurveTo(-mw * 0.55, my + R * 0.12, mw * 0.55, my + R * 0.12, mw, my - lift);
+                ctx.bezierCurveTo(mw * 0.45, my + R * 0.025, -mw * 0.45, my + R * 0.025, -mw, my - lift);
+                ctx.closePath();
+                ctx.fill();
+
+                const upGrad = ctx.createLinearGradient(0, my - R * 0.065, 0, my + R * 0.02);
+                upGrad.addColorStop(0, c.lipUpper);
+                upGrad.addColorStop(1, c.lipLine);
+                ctx.fillStyle = upGrad;
+                ctx.beginPath();
+                ctx.moveTo(-mw, my - lift);
+                ctx.bezierCurveTo(-mw * 0.55, my - R * 0.055, -mw * 0.25, my - R * 0.068, 0, my - R * 0.032);
+                ctx.bezierCurveTo(mw * 0.25, my - R * 0.068, mw * 0.55, my - R * 0.055, mw, my - lift);
+                ctx.bezierCurveTo(mw * 0.42, my + R * 0.022, -mw * 0.42, my + R * 0.022, -mw, my - lift);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = c.lipLine;
+                ctx.lineWidth = Math.max(1.2, R * 0.009);
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-mw * 0.94, my - lift);
+                ctx.quadraticCurveTo(0, my + R * 0.024, mw * 0.94, my - lift);
+                ctx.stroke();
+
+                drawSoftHighlight(0, my + R * 0.048, R * 0.075, R * 0.018, 0, '#FFFFFF', 0.46);
+            }
+
+            /**
+             * Draws crisp vector micropores around the active area when rendered inside the ×2.8 Vector Macro Loupe.
+             */
+            function drawVectorMicropores(target, R) {
+                if (!target) return;
+                const bx = target.x * R;
+                const by = target.y * R;
+                const seedBase = Math.abs(Math.round(target.x * 1000 + target.y * 1000));
+                ctx.save();
+                for (let i = 0; i < 42; i++) {
+                    const h1 = Math.sin(seedBase + i * 12.9898) * 43758.5453;
+                    const h2 = Math.sin(seedBase + i * 78.233) * 24634.6345;
+                    const a = (h1 - Math.floor(h1)) * Math.PI * 2;
+                    const d = (0.04 + (h2 - Math.floor(h2)) * 0.22) * R;
+                    const px = bx + Math.cos(a) * d;
+                    const py = by + Math.sin(a) * d;
+                    const pr = (0.0022 + ((i % 3) * 0.0009)) * R;
+                    ctx.fillStyle = i % 2 === 0 ? 'rgba(128, 78, 62, 0.16)' : 'rgba(155, 98, 80, 0.11)';
+                    ctx.beginPath();
+                    ctx.arc(px, py, pr, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            /**
+             * Draws a single blemish INCLUDING realistic skin depression/blanching, tension creases,
+             * doming, emerging sebum worm / pimple head, and elastic spring-back!
+             */
+            function drawBlemishWithPhysics(b, R, isLoupe = false) {
+                const bx = b.x * R;
+                const by = b.y * R;
+                const isBeingWorked = state.pointerDown && state.activeTarget === b;
+                const prog = isBeingWorked ? Math.min(1, state.holdProgress) : 0;
+                const spring = b.springBack > 0 ? Math.sin(b.springBack * Math.PI * 2.5) * b.springBack * 0.18 : 0;
+                const br = b.r * R * (1 + b.pulse * 0.25 + spring);
+
+                if (state.hoveredTarget === b && state.pointerType !== 'touch' && !isBeingWorked && !isLoupe) {
+                    ctx.strokeStyle = 'rgba(212, 101, 133, 0.65)';
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, br + 6, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // Elastic spring-back ripple right after pop / pluck / incision
+                if (b.springBack > 0.02) {
+                    const sbR = br * (1.5 + (1 - b.springBack) * 1.1);
+                    ctx.strokeStyle = `rgba(215, 130, 125, ${b.springBack * 0.32})`;
+                    ctx.lineWidth = Math.max(1.2, br * 0.22);
+                    ctx.beginPath();
+                    ctx.arc(bx, by, sbR, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // =========================================================
+                // REALISTIC SKIN DEPRESSION & DEFORMATION (EXTRACTOR)
+                // =========================================================
+                if (isBeingWorked && state.activeTool === 'extractor') {
+                    const loopR = br * (1.52 - prog * 0.12);
+                    const outerRidgeR = loopR * 1.65;
+
+                    // 1. Outer hyperemia (pinkish swollen ridge around the pressed metal loop)
+                    const hyperG = ctx.createRadialGradient(bx, by, loopR * 0.85, bx, by, outerRidgeR);
+                    hyperG.addColorStop(0, `rgba(210, 58, 86, ${0.18 + prog * 0.34})`);
+                    hyperG.addColorStop(0.55, `rgba(232, 92, 118, ${0.12 + prog * 0.20})`);
+                    hyperG.addColorStop(1, 'rgba(232, 92, 118, 0)');
+                    ctx.fillStyle = hyperG;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, outerRidgeR, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 2. Specular highlight on the stretched outer skin ridge (bottom-right)
+                    ctx.strokeStyle = `rgba(255, 245, 240, ${0.22 + prog * 0.42})`;
+                    ctx.lineWidth = Math.max(1.8, br * 0.38);
+                    ctx.beginPath();
+                    ctx.arc(bx + br * 0.12, by + br * 0.14, loopR * 1.16, 0.15, Math.PI * 0.92);
+                    ctx.stroke();
+
+                    // 3. Radial skin compression creases pulling inward toward the pore
+                    ctx.save();
+                    ctx.strokeStyle = `rgba(122, 68, 58, ${0.12 + prog * 0.28})`;
+                    ctx.lineWidth = Math.max(0.9, br * 0.12);
+                    ctx.lineCap = 'round';
+                    for (let i = 0; i < 6; i++) {
+                        const ang = (i * Math.PI) / 3 + 0.35;
+                        const rStart = loopR * (1.58 - prog * 0.12);
+                        const rEnd = loopR * 1.04;
+                        ctx.beginPath();
+                        ctx.moveTo(bx + Math.cos(ang) * rStart, by + Math.sin(ang) * rStart);
+                        ctx.quadraticCurveTo(
+                            bx + Math.cos(ang + 0.08) * ((rStart + rEnd) * 0.5),
+                            by + Math.sin(ang + 0.08) * ((rStart + rEnd) * 0.5),
+                            bx + Math.cos(ang) * rEnd,
+                            by + Math.sin(ang) * rEnd
+                        );
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+
+                    // 4. Blanching (skin paling directly under the pressed metal ring)
+                    ctx.strokeStyle = `rgba(255, 244, 236, ${0.28 + prog * 0.46})`;
+                    ctx.lineWidth = Math.max(2.2, br * 0.46);
+                    ctx.beginPath();
+                    ctx.arc(bx, by, loopR, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    // 5. Concave inner shadow of the skin depression under the loop
+                    ctx.strokeStyle = `rgba(110, 56, 48, ${0.22 + prog * 0.38})`;
+                    ctx.lineWidth = Math.max(1.5, br * 0.28);
+                    ctx.beginPath();
+                    ctx.arc(bx, by, loopR * 0.88, Math.PI * 0.95, Math.PI * 2.05);
+                    ctx.stroke();
+
+                    // 6. Central doming highlight (skin bulging up inside the loop)
+                    const domeG = ctx.createRadialGradient(
+                        bx - br * 0.18, by - br * 0.20, br * 0.06,
+                        bx, by, loopR * 0.82
+                    );
+                    domeG.addColorStop(0, `rgba(255, 250, 246, ${0.24 + prog * 0.44})`);
+                    domeG.addColorStop(0.65, `rgba(235, 160, 150, ${0.08 + prog * 0.14})`);
+                    domeG.addColorStop(1, 'rgba(130, 68, 58, 0.12)');
+                    ctx.fillStyle = domeG;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, loopR * 0.82, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 7. Crisp vector metallic Uno-spoon loop pressing into the skin
+                    ctx.strokeStyle = '#B88424';
+                    ctx.lineWidth = Math.max(2.0, br * 0.30);
+                    ctx.beginPath();
+                    ctx.arc(bx, by, loopR, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = 'rgba(255, 250, 224, 0.85)';
+                    ctx.lineWidth = Math.max(0.8, br * 0.10);
+                    ctx.beginPath();
+                    ctx.arc(bx - br * 0.04, by - br * 0.04, loopR, Math.PI * 1.05, Math.PI * 1.85);
+                    ctx.stroke();
+                }
+
+                if (b.stage === 'red_antiseptic' || b.stage === 'red_ointment') {
+                    const rg = ctx.createRadialGradient(bx, by, 1, bx, by, br * 1.25);
+                    rg.addColorStop(0, b.stage === 'red_antiseptic' ? 'rgba(220, 38, 72, 0.52)' : 'rgba(244, 114, 182, 0.34)');
+                    rg.addColorStop(1, 'rgba(244, 114, 182, 0)');
+                    ctx.fillStyle = rg;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, br * 1.25, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (b.stage === 'red_antiseptic') {
+                        ctx.fillStyle = 'rgba(136, 19, 55, 0.45)';
+                        ctx.beginPath();
+                        ctx.arc(bx, by, br * 0.22, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    return;
+                }
+
+                if (b.type === 'blackhead') {
+                    const poreDilate = 1 + prog * 0.42;
+                    ctx.fillStyle = 'rgba(115, 76, 66, 0.44)';
+                    ctx.beginPath();
+                    ctx.arc(bx, by, br * 0.90 * poreDilate, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (isBeingWorked && state.activeTool === 'extractor' && prog > 0.04) {
+                        const len = br * (0.65 + prog * 4.5);
+                        const tremor = Math.sin(state.clock * 32) * br * 0.28 * prog;
+                        const tipX = bx + b.wormCurve * len * 0.34 + tremor;
+                        const tipY = by - len;
+
+                        // Sebum plug body
+                        ctx.strokeStyle = '#F6E7C8';
+                        ctx.lineWidth = Math.max(2.6, br * 0.72);
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(bx, by);
+                        ctx.quadraticCurveTo(bx - b.wormCurve * len * 0.24, by - len * 0.55, tipX, tipY);
+                        ctx.stroke();
+
+                        // 3D shading + moist highlight along the emerging plug
+                        ctx.strokeStyle = 'rgba(175, 138, 88, 0.45)';
+                        ctx.lineWidth = Math.max(1.0, br * 0.24);
+                        ctx.beginPath();
+                        ctx.moveTo(bx + br * 0.14, by);
+                        ctx.quadraticCurveTo(bx - b.wormCurve * len * 0.24 + br * 0.14, by - len * 0.55, tipX + br * 0.12, tipY);
+                        ctx.stroke();
+
+                        // Dark oxidized head at the tip
+                        ctx.fillStyle = '#2B2123';
+                        ctx.beginPath();
+                        ctx.arc(tipX, tipY, Math.max(1.8, br * 0.44), 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        ctx.fillStyle = '#302628';
+                        ctx.beginPath();
+                        ctx.arc(bx, by, br * 0.48, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                } else if (b.type === 'pimple' || (b.type === 'deep_pimple' && b.stage === 'incised')) {
+                    const wg = ctx.createRadialGradient(bx, by, 1, bx, by, br * (1.25 + prog * 0.35));
+                    wg.addColorStop(0, 'rgba(220, 48, 78, 0.72)');
+                    wg.addColorStop(1, 'rgba(220, 48, 78, 0)');
+                    ctx.fillStyle = wg;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, br * (1.25 + prog * 0.35), 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (isBeingWorked && state.activeTool === 'extractor' && prog > 0.04) {
+                        const headR = br * (0.48 + prog * 0.78);
+                        const rise = prog * br * 1.15;
+                        ctx.fillStyle = '#FEF9E7';
+                        ctx.beginPath();
+                        ctx.ellipse(bx, by - rise * 0.55, headR * 0.85, headR, 0, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.beginPath();
+                        ctx.arc(bx - headR * 0.22, by - rise * 0.65 - headR * 0.2, headR * 0.28, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        ctx.fillStyle = '#FFFBEB';
+                        ctx.beginPath();
+                        ctx.arc(bx, by, br * 0.45, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        if (b.type === 'deep_pimple' && b.stage === 'incised') {
+                            ctx.strokeStyle = '#881337';
+                            ctx.lineWidth = 1.5;
+                            ctx.beginPath();
+                            ctx.moveTo(bx - br * 0.32, by - br * 0.12);
+                            ctx.lineTo(bx + br * 0.32, by + br * 0.12);
+                            ctx.stroke();
+                        }
+                    }
+                } else if (b.type === 'deep_pimple') {
+                    const cg = ctx.createRadialGradient(bx - br * 0.2, by - br * 0.2, 1, bx, by, br * 1.28);
+                    cg.addColorStop(0, '#FDA4AF');
+                    cg.addColorStop(0.58, '#DC2648');
+                    cg.addColorStop(1, 'rgba(220, 38, 72, 0)');
+                    ctx.fillStyle = cg;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, br * 1.28, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (b.type === 'ingrown') {
+                    const pull = b.pullDist;
+                    if (pull > 0.04) {
+                        // Blanching + tension creases + skin tenting cone while pulling with tweezers
+                        const tentX = bx + Math.cos(b.hairAngle - 1.1) * pull * R * 0.06;
+                        const tentY = by + Math.sin(b.hairAngle - 1.1) * pull * R * 0.06;
+
+                        ctx.fillStyle = `rgba(255, 242, 234, ${pull * 0.48})`;
+                        ctx.beginPath();
+                        ctx.arc(bx, by, br * (1.2 + pull * 0.4), 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.fillStyle = 'rgba(218, 134, 126, 0.58)';
+                        ctx.beginPath();
+                        ctx.moveTo(bx - br * 0.95, by);
+                        ctx.lineTo(tentX, tentY);
+                        ctx.lineTo(bx + br * 0.95, by);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        ctx.strokeStyle = `rgba(130, 74, 62, ${pull * 0.35})`;
+                        ctx.lineWidth = 1.0;
+                        ctx.beginPath();
+                        ctx.moveTo(bx - br * 1.4, by + br * 0.3);
+                        ctx.lineTo(bx - br * 0.4, by);
+                        ctx.moveTo(bx + br * 1.4, by + br * 0.3);
+                        ctx.lineTo(bx + br * 0.4, by);
+                        ctx.stroke();
+                    }
+
+                    ctx.fillStyle = 'rgba(165, 96, 70, 0.35)';
+                    ctx.beginPath();
+                    ctx.arc(bx, by, br, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    const pullOffset = pull * R * 0.11;
+                    ctx.strokeStyle = '#2B1D20';
+                    ctx.lineWidth = 2.0;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(bx, by);
+                    ctx.lineTo(
+                        bx + Math.cos(b.hairAngle - 1.1) * (br * 1.2 + pullOffset),
+                        by + Math.sin(b.hairAngle - 1.1) * (br * 1.2 + pullOffset)
+                    );
+                    ctx.stroke();
+
+                    if (pull > 0.45) {
+                        ctx.fillStyle = '#FDE68A';
+                        ctx.beginPath();
+                        ctx.arc(bx, by, br * 0.36, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        ctx.fillStyle = '#261A1D';
+                        ctx.beginPath();
+                        ctx.arc(bx, by, br * 0.34, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+
+            /**
+             * Unified crisp vector scene renderer — called TWICE per frame:
+             *  1) Main screen (isLoupe: false)
+             *  2) Inside the ×2.8 Vector Macro Loupe (isLoupe: true) — ZERO pixelation!
+             */
+            function renderFaceScene(ctx, options = {}) {
+                const { isLoupe = false, focusTarget = null } = options;
+                const c = state.client;
+                const R = faceScale;
+
+                ctx.save();
+                ctx.translate(faceCX, faceCY);
+
+                // 2. Back Hair Silhouette
+                const hairGrad = ctx.createLinearGradient(0, -R * 1.05, 0, R * 0.85);
+                hairGrad.addColorStop(0, c.hairLight);
+                hairGrad.addColorStop(0.5, c.hair);
+                hairGrad.addColorStop(1, c.hairDark);
+                ctx.fillStyle = hairGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, -R * 1.06);
+                ctx.bezierCurveTo(R * 0.72, -R * 1.06, R * 0.86, -R * 0.55, R * 0.78, R * 0.15);
+                ctx.bezierCurveTo(R * 0.75, R * 0.55, R * 0.62, R * 0.90, R * 0.42, R * 1.12);
+                ctx.lineTo(-R * 0.42, R * 1.12);
+                ctx.bezierCurveTo(-R * 0.62, R * 0.90, -R * 0.75, R * 0.55, -R * 0.78, R * 0.15);
+                ctx.bezierCurveTo(-R * 0.86, -R * 0.55, -R * 0.72, -R * 1.06, 0, -R * 1.06);
+                ctx.closePath();
+                ctx.fill();
+
+                // 3. Neck, Clavicles & Shoulders
+                const neckGrad = ctx.createLinearGradient(0, R * 0.72, 0, R * 1.38);
+                neckGrad.addColorStop(0, c.skinShadow);
+                neckGrad.addColorStop(0.32, c.skin);
+                neckGrad.addColorStop(1, c.skinMid);
+                ctx.fillStyle = neckGrad;
+                ctx.beginPath();
+                ctx.moveTo(-R * 0.27, R * 0.68);
+                ctx.bezierCurveTo(-R * 0.27, R * 0.96, -R * 0.34, R * 1.08, -R * 0.88, R * 1.24);
+                ctx.lineTo(-R * 0.96, R * 1.55);
+                ctx.lineTo(R * 0.96, R * 1.55);
+                ctx.lineTo(R * 0.88, R * 1.24);
+                ctx.bezierCurveTo(R * 0.34, R * 1.08, R * 0.27, R * 0.96, R * 0.27, R * 0.68);
+                ctx.closePath();
+                ctx.fill();
+
+                drawSoftShadow(0, R * 0.88, R * 0.32, R * 0.14, 0, 'rgba(118, 70, 56, 0.32)');
+                drawSoftShadow(-R * 0.15, R * 1.04, R * 0.06, R * 0.18, -0.28, 'rgba(128, 78, 62, 0.16)');
+                drawSoftShadow(R * 0.15, R * 1.04, R * 0.06, R * 0.18, 0.28, 'rgba(128, 78, 62, 0.16)');
+                drawSoftShadow(0, R * 1.18, R * 0.09, R * 0.035, 0, 'rgba(128, 78, 62, 0.18)');
+                drawSoftHighlight(-R * 0.36, R * 1.18, R * 0.18, R * 0.025, 0.12, c.skinHighlight, 0.52);
+                drawSoftHighlight(R * 0.36, R * 1.18, R * 0.18, R * 0.025, -0.12, c.skinHighlight, 0.52);
+
+                // Spa Towel
+                const towelGrad = ctx.createLinearGradient(0, R * 1.22, 0, R * 1.55);
+                towelGrad.addColorStop(0, '#FFFFFF');
+                towelGrad.addColorStop(0.25, c.towel);
+                towelGrad.addColorStop(1, c.headbandShadow);
+                ctx.fillStyle = towelGrad;
+                ctx.beginPath();
+                ctx.moveTo(-R * 0.98, R * 1.32);
+                ctx.quadraticCurveTo(0, R * 1.24, R * 0.98, R * 1.32);
+                ctx.lineTo(R * 0.98, R * 1.65);
+                ctx.lineTo(-R * 0.98, R * 1.65);
+                ctx.closePath();
+                ctx.fill();
+
+                // 4. Ears
+                [-1, 1].forEach(side => {
+                    ctx.fillStyle = c.skinMid;
+                    ctx.beginPath();
+                    ctx.moveTo(side * R * 0.62, -R * 0.10);
+                    ctx.bezierCurveTo(side * R * 0.76, -R * 0.16, side * R * 0.78, R * 0.12, side * R * 0.68, R * 0.28);
+                    ctx.bezierCurveTo(side * R * 0.64, R * 0.33, side * R * 0.59, R * 0.30, side * R * 0.58, R * 0.22);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.strokeStyle = 'rgba(128, 76, 62, 0.35)';
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.moveTo(side * R * 0.65, -R * 0.04);
+                    ctx.quadraticCurveTo(side * R * 0.72, R * 0.06, side * R * 0.65, R * 0.20);
+                    ctx.stroke();
+                });
+
+                // 5. Sculpted Anatomical Face + High-Res Skin Microtexture
+                ctx.save();
+                traceAnatomicalFacePath(ctx, R, c.jawTaper);
+                const faceGrad = ctx.createRadialGradient(-R * 0.10, -R * 0.24, R * 0.08, 0, R * 0.05, R * 1.02);
+                faceGrad.addColorStop(0, c.skinLight);
+                faceGrad.addColorStop(0.58, c.skin);
+                faceGrad.addColorStop(0.88, c.skinMid);
+                faceGrad.addColorStop(1, c.skinShadow);
+                ctx.fillStyle = faceGrad;
+                ctx.fill();
+                ctx.clip();
+
+                if (skinTexturePattern) {
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'multiply';
+                    ctx.globalAlpha = isLoupe ? 0.14 : 0.20;
+                    ctx.fillStyle = skinTexturePattern;
+                    ctx.fillRect(-R, -R, R * 2, R * 2);
+                    ctx.restore();
+                }
+
+                // Crisp vector micropores around active zone inside the Macro Loupe
+                if (isLoupe && focusTarget) {
+                    drawVectorMicropores(focusTarget, R);
+                }
+
+                // Studio shadows & highlights
+                drawSoftShadow(0, -R * 0.84, R * 0.68, R * 0.18, 0, 'rgba(118, 70, 56, 0.22)');
+                drawSoftShadow(-R * 0.58, -R * 0.35, R * 0.18, R * 0.30, 0.1, 'rgba(122, 74, 60, 0.18)');
+                drawSoftShadow(R * 0.58, -R * 0.35, R * 0.18, R * 0.30, -0.1, 'rgba(122, 74, 60, 0.18)');
+                drawSoftShadow(-R * 0.46, R * 0.42, R * 0.22, R * 0.26, -0.35, 'rgba(122, 74, 60, 0.16)');
+                drawSoftShadow(R * 0.46, R * 0.42, R * 0.22, R * 0.26, 0.35, 'rgba(122, 74, 60, 0.16)');
+
+                drawSoftHighlight(0, -R * 0.52, R * 0.26, R * 0.16, 0, c.skinHighlight, 0.62);
+                drawSoftHighlight(-R * 0.35, R * 0.10, R * 0.16, R * 0.10, -0.2, c.skinHighlight, 0.55);
+                drawSoftHighlight(R * 0.35, R * 0.10, R * 0.16, R * 0.10, 0.2, c.skinHighlight, 0.55);
+                drawSoftHighlight(0, R * 0.76, R * 0.13, R * 0.08, 0, c.skinHighlight, 0.52);
+
+                [-1, 1].forEach(side => {
+                    const bg = ctx.createRadialGradient(side * R * 0.37, R * 0.22, 2, side * R * 0.37, R * 0.22, R * 0.22);
+                    bg.addColorStop(0, c.blush);
+                    bg.addColorStop(1, 'rgba(232, 128, 146, 0)');
+                    ctx.fillStyle = bg;
+                    ctx.beginPath();
+                    ctx.arc(side * R * 0.37, R * 0.22, R * 0.22, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                ctx.strokeStyle = c.hair;
+                ctx.globalAlpha = 0.35;
+                ctx.lineWidth = 1.4;
+                [-1, 1].forEach(side => {
+                    ctx.beginPath();
+                    ctx.moveTo(side * R * 0.56, -R * 0.52);
+                    ctx.quadraticCurveTo(side * R * 0.62, -R * 0.32, side * R * 0.58, -R * 0.16);
+                    ctx.stroke();
+                });
+                ctx.globalAlpha = 1;
+                ctx.restore();
+
+                // 6. Terry Spa Headband
+                ctx.save();
+                const bandGrad = ctx.createLinearGradient(0, -R * 1.08, 0, -R * 0.45);
+                bandGrad.addColorStop(0, '#FFFFFF');
+                bandGrad.addColorStop(0.55, c.headband);
+                bandGrad.addColorStop(1, c.headbandShadow);
+                ctx.beginPath();
+                ctx.moveTo(-R * 0.68, -R * 0.22);
+                ctx.bezierCurveTo(-R * 0.72, -R * 0.78, -R * 0.42, -R * 1.08, 0, -R * 1.08);
+                ctx.bezierCurveTo(R * 0.42, -R * 1.08, R * 0.72, -R * 0.78, R * 0.68, -R * 0.22);
+                ctx.bezierCurveTo(R * 0.64, -R * 0.58, R * 0.38, -R * 0.80, 0, -R * 0.80);
+                ctx.bezierCurveTo(-R * 0.38, -R * 0.80, -R * 0.64, -R * 0.58, -R * 0.68, -R * 0.22);
+                ctx.closePath();
+                ctx.fillStyle = bandGrad;
+                ctx.fill();
+
+                ctx.strokeStyle = c.headbandShadow;
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(-R * 0.10, -R * 0.82);
+                ctx.quadraticCurveTo(0, -R * 0.96, R * 0.12, -R * 1.05);
+                ctx.moveTo(R * 0.10, -R * 0.82);
+                ctx.quadraticCurveTo(0, -R * 0.94, -R * 0.12, -R * 1.05);
+                ctx.stroke();
+                ctx.restore();
+
+                // 7. "Raccoon Eyes" Dark Circles
+                drawRaccoonDarkCircles(R);
+
+                // 8. Eyes, Eyebrows, Nose & Lips
+                const eyeY = -R * 0.08;
+                const eyeX = R * 0.295;
+                const isWincing = state.winceTimer > 0;
+                const isRelaxed = state.relaxTimer > 0;
+                const isClosed = state.isBlinking || isRelaxed;
+
+                drawRealisticEye(-1, eyeX, eyeY, R, c, isWincing, isClosed);
+                drawRealisticEye(1, eyeX, eyeY, R, c, isWincing, isClosed);
+                drawRealisticEyebrow(-1, eyeX, eyeY, R, c, isWincing);
+                drawRealisticEyebrow(1, eyeX, eyeY, R, c, isWincing);
+                drawRealisticNose(R, c);
+                drawRealisticLips(R, c, isWincing, state.completed || isRelaxed);
+
+                // 9. Hydrogel Under-Eye Patches
+                drawHydrogelEyePatches(R);
+
+                // 10. Blemishes with Realistic Squeezing / Emergence Physics
+                for (const b of state.blemishes) {
+                    if (b.stage === 'healed') continue;
+                    drawBlemishWithPhysics(b, R, isLoupe);
+                }
+
+                // 11. Peeling Dull/Oily Patches
+                for (const z of state.peelingZones) {
+                    if (z.dirt <= 0.02) continue;
+                    ctx.save();
+                    ctx.globalAlpha = z.dirt * 0.38;
+                    ctx.fillStyle = '#AC7C5C';
+                    ctx.beginPath();
+                    ctx.ellipse(z.x * R, z.y * R, z.rx * R, z.ry * R, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#FFFBEB';
+                    for (let i = -2; i <= 2; i++) {
+                        ctx.beginPath();
+                        ctx.arc((z.x + i * z.rx * 0.30) * R, (z.y + (i % 2) * 0.022) * R, 2.0, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+
+                // 12. Glass Skin Serum Sheen
+                if (state.serumProgress > 0.1) {
+                    ctx.save();
+                    traceAnatomicalFacePath(ctx, R, c.jawTaper);
+                    ctx.clip();
+                    ctx.globalAlpha = state.serumProgress * 0.28;
+                    const sheen = ctx.createLinearGradient(-R * 0.6, -R * 0.7, R * 0.6, R * 0.7);
+                    sheen.addColorStop(0, '#FFFFFF');
+                    sheen.addColorStop(0.5, '#FEF3C7');
+                    sheen.addColorStop(1, '#FFFFFF');
+                    ctx.fillStyle = sheen;
+                    ctx.fillRect(-R, -R, R * 2, R * 2);
+                    ctx.restore();
+
+                    if (state.serumProgress > 0.45) {
+                        const tw1 = 0.5 + 0.5 * Math.sin(state.clock * 4);
+                        const tw2 = 0.5 + 0.5 * Math.sin(state.clock * 4 + 2.1);
+                        drawSparkleStar(-R * 0.36, -R * 0.44, 9 * tw1, state.serumProgress * 0.9);
+                        drawSparkleStar(R * 0.40, R * 0.12, 11 * tw2, state.serumProgress * 0.9);
+                    }
+                }
+
+                ctx.restore();
+            }
+
+            /**
+             * Draws the crisp ×2.8 VECTOR Macro Loupe by re-rendering renderFaceScene()
+             * with pure vector scaling — ZERO pixelation!
+             */
+            function drawMacroLoupe() {
+                const target = (state.pointerDown && state.activeTarget)
+                    ? state.activeTarget
+                    : (state.pointerType !== 'touch' && state.hoveredTarget && ['lancet', 'extractor', 'tweezers'].includes(state.activeTool))
+                        ? state.hoveredTarget
+                        : null;
+
+                if (!target) return;
+
+                const tPos = toScreen(target.x, target.y);
+                const loupeR = Math.min(72, W * 0.18);
+                const zoom = 2.8;
+
+                let lx = state.pointerType === 'touch' ? tPos.x : tPos.x + loupeR + 36;
+                let ly = state.pointerType === 'touch' ? tPos.y - loupeR - 56 : tPos.y - loupeR * 0.65;
+
+                if (lx + loupeR + 12 > W) lx = tPos.x - loupeR - 36;
+                lx = Math.max(loupeR + 12, Math.min(W - loupeR - 12, lx));
+                ly = Math.max(loupeR + 14, Math.min(H - loupeR - 48, ly));
+
+                ctx.save();
+
+                // Drop shadow & clean backing
+                ctx.shadowColor = 'rgba(70, 50, 55, 0.28)';
+                ctx.shadowBlur = 18;
+                ctx.shadowOffsetY = 6;
+                ctx.fillStyle = '#FFF9F6';
+                ctx.beginPath();
+                ctx.arc(lx, ly, loupeR + 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowColor = 'transparent';
+
+                // Pure vector ×2.8 re-render inside circular clip!
+                ctx.beginPath();
+                ctx.arc(lx, ly, loupeR, 0, Math.PI * 2);
+                ctx.clip();
+
+                ctx.save();
+                ctx.translate(lx, ly);
+                ctx.scale(zoom, zoom);
+                ctx.translate(-tPos.x, -tPos.y);
+                renderFaceScene(ctx, { isLoupe: true, focusTarget: target });
+                ctx.restore();
+
+                // Subtle lens glass reflection
+                const glass = ctx.createLinearGradient(lx - loupeR, ly - loupeR, lx + loupeR, ly + loupeR);
+                glass.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
+                glass.addColorStop(0.45, 'rgba(255, 255, 255, 0)');
+                glass.addColorStop(1, 'rgba(212, 101, 133, 0.08)');
+                ctx.fillStyle = glass;
+                ctx.fillRect(lx - loupeR, ly - loupeR, loupeR * 2, loupeR * 2);
+                ctx.restore();
+
+                // Loupe border + active hold progress ring
+                ctx.save();
+                ctx.strokeStyle = '#FFFFFF';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(lx, ly, loupeR, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.strokeStyle = 'rgba(212, 101, 133, 0.45)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(lx, ly, loupeR + 2, 0, Math.PI * 2);
+                ctx.stroke();
+
+                if (state.pointerDown && state.activeTarget === target && state.holdProgress > 0) {
+                    ctx.strokeStyle = state.activeTool === 'tweezers' ? '#38BDF8' : '#E07898';
+                    ctx.lineWidth = 4.5;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.arc(lx, ly, loupeR + 2, -Math.PI / 2, -Math.PI / 2 + Math.min(1, state.holdProgress) * Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = 'rgba(70, 50, 55, 0.84)';
+                ctx.beginPath();
+                ctx.roundRect(lx - 18, ly + loupeR - 14, 36, 18, 9);
+                ctx.fill();
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = '800 10px Nunito, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('×2.8', lx, ly + loupeR - 5);
+
+                ctx.restore();
+            }
+
+            function render() {
+                ctx.clearRect(0, 0, W, H);
+                const R = faceScale;
+
+                // 1. Soft Ambient Studio Bokeh
+                for (const b of state.bokeh) {
+                    const bx = b.x * W + Math.sin(state.clock * 0.35 + b.phase) * 10;
+                    const by = b.y * H + Math.cos(state.clock * 0.3 + b.phase) * 8;
+                    ctx.fillStyle = b.col;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                const halo = ctx.createRadialGradient(faceCX, faceCY, R * 0.25, faceCX, faceCY, R * 1.48);
+                halo.addColorStop(0, state.completed ? 'rgba(254, 240, 138, 0.55)' : 'rgba(255, 255, 255, 0.78)');
+                halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = halo;
+                ctx.fillRect(0, 0, W, H);
+
+                // Pass 1: Main Full-Screen Vector Face Scene
+                renderFaceScene(ctx, { isLoupe: false });
+
+                // 13. Fading Cream / Foam / Serum Strokes
+                for (const s of state.creamStrokes) {
+                    ctx.fillStyle = `rgba(${s.color}, ${s.alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Pass 2: Pure Vector ×2.8 Macro Loupe (Zero Pixelation!)
+                drawMacroLoupe();
+
+                // 15. Flying Popped Sebum Plugs / Droplets
+                for (const pl of state.poppedPlugs) {
+                    ctx.save();
+                    ctx.translate(pl.x, pl.y);
+                    ctx.rotate(pl.rot);
+                    ctx.globalAlpha = Math.max(0, pl.life / pl.maxLife);
+                    if (pl.isBlackhead) {
+                        ctx.strokeStyle = '#F5E6C4';
+                        ctx.lineWidth = 3.5;
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(-4, 4);
+                        ctx.quadraticCurveTo(0, -2, 4, -5);
+                        ctx.stroke();
+                        ctx.fillStyle = '#2B2123';
+                        ctx.beginPath();
+                        ctx.arc(4, -5, 2.2, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        ctx.fillStyle = '#FFFBEB';
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+
+                // 16. Particles & Floaters
+                for (const p of state.particles) {
+                    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+
+                for (const f of state.floaters) {
+                    ctx.globalAlpha = Math.max(0, Math.min(1, f.life * 1.4));
+                    ctx.font = '800 14px Nunito, Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+                    ctx.fillText(f.text, f.x + 1, f.y + 1);
+                    ctx.fillStyle = f.color;
+                    ctx.fillText(f.text, f.x, f.y);
+                }
+                ctx.globalAlpha = 1;
+
+                // 17. Custom Tool Cursor
+                if (state.pointerType !== 'touch' || state.pointerDown) {
+                    drawToolCursor(state.px, state.py, state.activeTool);
+                }
+            }
+
+            function drawToolCursor(x, y, tool) {
+                if (x < -50 || y < -50) return;
+                ctx.save();
+                ctx.translate(x, y);
+
+                ctx.strokeStyle = 'rgba(154, 56, 86, 0.45)';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.arc(0, 0, tool === 'peeling' || tool === 'ointment' ? 16 : 9, 0, Math.PI * 2);
+                ctx.stroke();
+
+                if (tool === 'lancet') {
+                    ctx.strokeStyle = '#38BDF8';
+                    ctx.lineWidth = 2.6;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(18, -18);
+                    ctx.stroke();
+                } else if (tool === 'extractor') {
+                    ctx.strokeStyle = '#D99A26';
+                    ctx.lineWidth = 2.4;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+                    ctx.moveTo(5, -5);
+                    ctx.lineTo(20, -20);
+                    ctx.stroke();
+                } else if (tool === 'tweezers') {
+                    ctx.strokeStyle = '#64748B';
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(20, -14);
+                    ctx.moveTo(0, 2);
+                    ctx.lineTo(22, -8);
+                    ctx.stroke();
+                } else if (tool === 'patches') {
+                    ctx.fillStyle = 'rgba(94, 234, 212, 0.55)';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 11, 6, -0.2, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (tool === 'antiseptic') {
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (tool === 'ointment') {
+                    ctx.fillStyle = 'rgba(110, 231, 183, 0.55)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (tool === 'serum') {
+                    ctx.fillStyle = 'rgba(245, 184, 65, 0.55)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // =========================================================
+            // 12. UI BUTTONS & MAIN LOOP
+            // =========================================================
+            document.getElementById('btnSound').addEventListener('click', () => {
+                sfx.init();
+                sfx.toggle();
+            });
+
+            document.getElementById('btnHint').addEventListener('click', () => {
+                sfx.init();
+                sfx.click();
+                document.getElementById('hintModal').classList.add('open');
+            });
+
+            document.getElementById('btnCloseHint').addEventListener('click', () => {
+                sfx.click();
+                document.getElementById('hintModal').classList.remove('open');
+            });
+
+            document.getElementById('btnNextClient').addEventListener('click', () => {
+                sfx.click();
+                initClient(save.clientIndex);
+            });
+
+            let lastTs = 0;
+            function loop(ts) {
+                if (!lastTs) lastTs = ts;
+                const dt = Math.min(0.05, (ts - lastTs) / 1000);
+                lastTs = ts;
+
+                update(dt);
+                render();
+
+                requestAnimationFrame(loop);
+            }
+
+            window.onload = function () {
+                resizeCanvas();
+                buildSkinMicrotexture();
+                initClient(save.clientIndex);
+                requestAnimationFrame(loop);
+            };
+        })();
+    </script>
+</body>
+</html>
